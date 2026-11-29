@@ -9,19 +9,24 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/utils/formateadores.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../domain/calculo_curp_rfc.dart';
 import '../../domain/entities/cliente.dart';
 import '../../domain/entities/datos_cliente.dart';
+import '../../domain/entities/entidad_nacimiento.dart';
 import '../../domain/validaciones_cliente.dart';
 
 /// Formulario de cliente para el alta (autoregistro o ejecutivo) y la edicion.
 ///
 /// Cada campo se valida al momento con las reglas de [ValidacionesCliente] y los
 /// formateadores impiden escribir caracteres invalidos (por ejemplo, numeros en un
-/// nombre o letras en un telefono). En la edicion la CURP y el RFC se muestran pero no
-/// se pueden cambiar.
+/// nombre o letras en un telefono). En el alta la CURP y el RFC se calculan solos con el
+/// nombre, los apellidos, la fecha, el sexo y el estado de nacimiento, y el correo se
+/// revisa contra el servidor mientras se escribe. En la edicion la CURP y el RFC se
+/// muestran pero no se pueden cambiar.
 class FormularioCliente extends StatefulWidget {
   const FormularioCliente({
     required this.consultarCodigoPostal,
+    required this.consultarCorreoDisponible,
     required this.onGuardar,
     required this.textoBoton,
     this.inicial,
@@ -31,6 +36,9 @@ class FormularioCliente extends StatefulWidget {
   });
 
   final Future<Result<InfoCodigoPostal>> Function(String codigoPostal) consultarCodigoPostal;
+
+  /// true si el correo no esta registrado.
+  final Future<Result<bool>> Function(String correo) consultarCorreoDisponible;
 
   /// En el alta [password] trae la contrasena; en la edicion es null.
   final Future<void> Function(DatosCliente datos, String? password) onGuardar;
@@ -54,12 +62,27 @@ class _FormularioClienteState extends State<FormularioCliente> {
   Ocupacion? _ocupacion;
   RangoIngreso? _rangoIngreso;
 
+  /// Solo en el alta: sirve para calcular la CURP (no se envia; ya va dentro de ella).
+  EntidadNacimiento? _entidad;
+
+  /// Ultimos valores calculados. Si el usuario corrige la CURP o el RFC a mano, ya no se
+  /// sobrescriben.
+  String? _curpCalculada;
+  String? _rfcCalculado;
+
   /// Limite de la calle (el mismo que valida el servidor).
   static const maximoCalle = 60;
 
   InfoCodigoPostal? _infoCp;
   bool _consultandoCp = false;
   String? _errorCp;
+
+  /// Revision del correo: se espera a que el usuario deje de escribir y cada correo se
+  /// consulta una sola vez (true = disponible).
+  static const _esperaCorreo = Duration(milliseconds: 600);
+  Timer? _temporizadorCorreo;
+  final Map<String, bool> _correosRevisados = {};
+  final Map<String, Future<void>> _revisionesCorreo = {};
 
   static const _campos = [
     'nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno', 'curp', 'rfc', 'nacionalidad',
@@ -102,6 +125,7 @@ class _FormularioClienteState extends State<FormularioCliente> {
 
   @override
   void dispose() {
+    _temporizadorCorreo?.cancel();
     for (final controller in _c.values) {
       controller.dispose();
     }
@@ -146,9 +170,98 @@ class _FormularioClienteState extends State<FormularioCliente> {
     });
   }
 
+  // ------------------------------------------------------------------ CURP y RFC
+
+  /// Recalcula la CURP y el RFC cada vez que cambia uno de los datos de los que dependen.
+  void _recalcularClaves() {
+    if (widget.esEdicion) return;
+    final curp = CalculoCurpRfc.curp(
+      nombre: _t('nombre'),
+      segundoNombre: _t('segundoNombre'),
+      apellidoPaterno: _t('apellidoPaterno'),
+      apellidoMaterno: _t('apellidoMaterno'),
+      fechaNacimiento: _fechaNacimiento,
+      sexo: _sexo,
+      entidad: _entidad,
+    );
+    final rfc = CalculoCurpRfc.rfc(
+      nombre: _t('nombre'),
+      segundoNombre: _t('segundoNombre'),
+      apellidoPaterno: _t('apellidoPaterno'),
+      apellidoMaterno: _t('apellidoMaterno'),
+      fechaNacimiento: _fechaNacimiento,
+    );
+    _curpCalculada = _autocompletar('curp', curp, _curpCalculada);
+    _rfcCalculado = _autocompletar('rfc', rfc, _rfcCalculado);
+  }
+
+  /// Escribe el valor calculado solo si el campo esta vacio o conserva el calculo anterior:
+  /// no pisa lo que el usuario corrigio a mano. Devuelve el nuevo valor calculado.
+  String? _autocompletar(String campo, String? calculado, String? anterior) {
+    final controller = _c[campo]!;
+    if (controller.text.isNotEmpty && controller.text != anterior) return anterior;
+    controller.text = calculado ?? '';
+    return calculado;
+  }
+
+  // ------------------------------------------------------------------ Correo
+
+  String get _correo => _t('correo').toLowerCase();
+
+  /// Solo se consulta un correo con formato valido, distinto del que ya tenia el cliente.
+  bool _correoPorRevisar(String correo) =>
+      ValidacionesCliente.correo(correo) == null && correo != widget.inicial?.correo.toLowerCase();
+
+  void _alCambiarCorreo(String _) {
+    _temporizadorCorreo?.cancel();
+    final correo = _correo;
+    if (_correoPorRevisar(correo) && !_correosRevisados.containsKey(correo)) {
+      _temporizadorCorreo = Timer(_esperaCorreo, () => unawaited(_revisarCorreo(correo)));
+    }
+    // Actualiza el mensaje de ayuda (revisando / disponible / ya registrado)
+    setState(() {});
+  }
+
+  /// Une las consultas repetidas del mismo correo en una sola peticion.
+  Future<void> _revisarCorreo(String correo) => _revisionesCorreo[correo] ??= _consultarCorreo(correo);
+
+  Future<void> _consultarCorreo(String correo) async {
+    if (mounted) setState(() {});
+    final resultado = await widget.consultarCorreoDisponible(correo);
+    resultado.fold(
+      (disponible) => _correosRevisados[correo] = disponible,
+      // Si falla la red no se bloquea el registro: el servidor vuelve a validar al guardar
+      (_) => _revisionesCorreo.remove(correo),
+    );
+    if (mounted) setState(() {});
+  }
+
+  bool get _revisandoCorreo {
+    final correo = _correo;
+    return (_temporizadorCorreo?.isActive ?? false) ||
+        (_revisionesCorreo.containsKey(correo) && !_correosRevisados.containsKey(correo));
+  }
+
+  String? _validarCorreo(String? valor) =>
+      ValidacionesCliente.correo(valor) ??
+      (_correosRevisados[_correo] == false ? 'Este correo ya está registrado; usa otro o inicia sesión' : null);
+
+  String? get _ayudaCorreo {
+    if (_revisandoCorreo) return 'Revisando si el correo está disponible...';
+    if (_correosRevisados[_correo] ?? false) return 'Correo disponible';
+    return widget.esEdicion ? 'Si lo cambias, también cambia tu usuario para iniciar sesión' : null;
+  }
+
   // ------------------------------------------------------------------ Guardar
 
   Future<void> _guardar() async {
+    // Si el usuario guarda justo despues de escribir el correo, se espera su revision
+    final correo = _correo;
+    if (_correoPorRevisar(correo) && !_correosRevisados.containsKey(correo)) {
+      _temporizadorCorreo?.cancel();
+      await _revisarCorreo(correo);
+      if (!mounted) return;
+    }
     final valido = _formulario.currentState?.validate() ?? false;
     if (!valido) {
       _avisarErrores();
@@ -205,18 +318,26 @@ class _FormularioClienteState extends State<FormularioCliente> {
               children: [
                 _texto('nombre', 'Nombre', Icons.person_outline,
                     formatos: Formateadores.soloLetras,
+                    longitudMaxima: ValidacionesCliente.maximoNombre,
                     validator: (v) => ValidacionesCliente.nombre(v, campo: 'El nombre'),
+                    alCambiar: (_) => _recalcularClaves(),
                     autofill: const [AutofillHints.givenName]),
                 _texto('segundoNombre', 'Segundo nombre (opcional)', Icons.person_outline,
                     formatos: Formateadores.soloLetras,
+                    longitudMaxima: ValidacionesCliente.maximoNombre,
                     validator: (v) => ValidacionesCliente.nombreOpcional(v, campo: 'El segundo nombre'),
+                    alCambiar: (_) => _recalcularClaves(),
                     autofill: const [AutofillHints.middleName]),
                 _texto('apellidoPaterno', 'Apellido paterno', Icons.person_outline,
                     formatos: Formateadores.soloLetras,
+                    longitudMaxima: ValidacionesCliente.maximoNombre,
                     validator: (v) => ValidacionesCliente.nombre(v, campo: 'El apellido paterno'),
+                    alCambiar: (_) => _recalcularClaves(),
                     autofill: const [AutofillHints.familyName]),
                 _texto('apellidoMaterno', 'Apellido materno', Icons.person_outline,
                     formatos: Formateadores.soloLetras,
+                    longitudMaxima: ValidacionesCliente.maximoNombre,
+                    alCambiar: (_) => _recalcularClaves(),
                     validator: (v) => ValidacionesCliente.nombre(v, campo: 'El apellido materno')),
                 _campoFecha(bloqueado),
                 _desplegable<Sexo>(
@@ -224,19 +345,42 @@ class _FormularioClienteState extends State<FormularioCliente> {
                   icono: Icons.wc_outlined,
                   valor: _sexo,
                   opciones: {for (final s in Sexo.values) s: s.etiqueta},
-                  alCambiar: bloqueado ? null : (s) => setState(() => _sexo = s),
+                  alCambiar: bloqueado
+                      ? null
+                      : (s) => setState(() {
+                            _sexo = s;
+                            _recalcularClaves();
+                          }),
                 ),
+                if (!widget.esEdicion)
+                  _desplegable<EntidadNacimiento>(
+                    etiqueta: 'Estado de nacimiento',
+                    icono: Icons.place_outlined,
+                    valor: _entidad,
+                    opciones: {for (final e in EntidadNacimiento.values) e: e.etiqueta},
+                    alCambiar: bloqueado
+                        ? null
+                        : (e) => setState(() {
+                              _entidad = e;
+                              _recalcularClaves();
+                            }),
+                  ),
                 _texto('curp', 'CURP', Icons.fingerprint,
                     formatos: Formateadores.claveMayusculas(18),
                     habilitado: !widget.esEdicion,
-                    ayuda: widget.esEdicion ? 'La CURP no se puede modificar' : '18 caracteres',
+                    ayuda: widget.esEdicion
+                        ? 'La CURP no se puede modificar'
+                        : 'Se calcula con tus datos. Compárala con tu CURP oficial: los 2 últimos caracteres pueden variar',
                     validator: widget.esEdicion
                         ? null
-                        : (v) => ValidacionesCliente.curp(v, fechaNacimiento: _fechaNacimiento, sexo: _sexo)),
+                        : (v) => ValidacionesCliente.curp(v,
+                            fechaNacimiento: _fechaNacimiento, sexo: _sexo, entidad: _entidad)),
                 _texto('rfc', 'RFC', Icons.receipt_outlined,
                     formatos: Formateadores.claveMayusculas(13),
                     habilitado: !widget.esEdicion,
-                    ayuda: widget.esEdicion ? 'El RFC no se puede modificar' : '13 caracteres, con homoclave',
+                    ayuda: widget.esEdicion
+                        ? 'El RFC no se puede modificar'
+                        : 'Se calcula con tus datos. Verifica la homoclave con tu constancia del SAT',
                     validator: widget.esEdicion ? null : (v) => ValidacionesCliente.rfc(v, curp: _c['curp']!.text)),
                 _texto('nacionalidad', 'Nacionalidad', Icons.flag_outlined,
                     formatos: Formateadores.claveMayusculas(3, permitirNumeros: false),
@@ -258,8 +402,10 @@ class _FormularioClienteState extends State<FormularioCliente> {
                 _texto('correo', 'Correo electrónico', Icons.alternate_email,
                     teclado: TextInputType.emailAddress,
                     formatos: Formateadores.correo,
-                    ayuda: widget.esEdicion ? 'Si lo cambias, también cambia tu usuario para iniciar sesión' : null,
-                    validator: ValidacionesCliente.correo,
+                    longitudMaxima: ValidacionesCliente.maximoCorreo,
+                    ayuda: _ayudaCorreo,
+                    validator: _validarCorreo,
+                    alCambiar: _alCambiarCorreo,
                     autofill: const [AutofillHints.email]),
                 _texto('telefonoMovil', 'Teléfono móvil', Icons.smartphone,
                     teclado: TextInputType.phone,
@@ -412,6 +558,7 @@ class _FormularioClienteState extends State<FormularioCliente> {
           setState(() {
             _fechaNacimiento = elegida;
             _c['fecha']!.text = _formatoFecha(elegida);
+            _recalcularClaves();
           });
         }
       },

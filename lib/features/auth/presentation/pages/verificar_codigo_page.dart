@@ -9,8 +9,10 @@ import '../../../../core/widgets/responsive_layout.dart';
 import '../../domain/usecases/validaciones_auth.dart';
 import '../cubit/verificacion_cubit.dart';
 import '../widgets/encabezado_auth.dart';
+import '../widgets/vincular_autenticador.dart';
 
-/// Paso 2 del inicio de sesion: codigo de 6 digitos enviado por correo.
+/// Paso 2 del inicio de sesion: codigo de 6 digitos de Google Authenticator. La primera vez,
+/// antes del codigo, se vincula Google Authenticator con un QR.
 ///
 /// Al verificarse, el SessionManager abre la sesion y el router lleva al inicio.
 class VerificarCodigoPage extends StatefulWidget {
@@ -59,6 +61,7 @@ class _VerificarCodigoPageState extends State<VerificarCodigoPage> {
             listenWhen: (anterior, actual) => actual.error != null && actual.error != anterior.error,
             listener: (context, estado) => _codigo.clear(),
             builder: (context, estado) {
+              final desafio = estado.desafio;
               final bloqueado = estado.debeReiniciar || estado.expirado;
               return Form(
                 key: _formulario,
@@ -66,18 +69,21 @@ class _VerificarCodigoPageState extends State<VerificarCodigoPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     EncabezadoAuth(
-                      icono: Icons.mark_email_read_outlined,
-                      titulo: 'Verifica que eres tú',
-                      subtitulo: 'Escribe el código de 6 dígitos que enviamos a '
-                          '${estado.desafio.correoEnmascarado}.',
+                      icono: Icons.phonelink_lock_outlined,
+                      titulo: desafio.requiereVinculacion ? 'Vincula Google Authenticator' : 'Verifica que eres tú',
+                      subtitulo: desafio.requiereVinculacion
+                          ? 'Para proteger tu cuenta, cada vez que inicies sesión te pediremos un código '
+                              'de Google Authenticator.'
+                          : 'Abre Google Authenticator y escribe el código de 6 dígitos de PagosApp.',
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    if (estado.error != null)
-                      _Mensaje(texto: estado.error!, esError: true)
-                    else if (estado.aviso != null)
-                      _Mensaje(texto: estado.aviso!, esError: false),
+                    if (desafio.requiereVinculacion) ...[
+                      VincularAutenticador(otpauthUri: desafio.otpauthUri!, claveManual: desafio.claveManual!),
+                      const SizedBox(height: AppSpacing.lg),
+                    ],
+                    if (estado.error != null) _Mensaje(texto: estado.error!),
                     AppTextField(
-                      etiqueta: 'Código de verificación',
+                      etiqueta: 'Código de Google Authenticator',
                       controller: _codigo,
                       icono: Icons.pin_outlined,
                       teclado: TextInputType.number,
@@ -92,43 +98,30 @@ class _VerificarCodigoPageState extends State<VerificarCodigoPage> {
                     const SizedBox(height: AppSpacing.sm),
                     Text(
                       estado.expirado
-                          ? 'El código expiró. Solicita uno nuevo.'
-                          : 'El código vence en ${_reloj(estado.segundosParaExpirar)}.',
+                          ? 'Se terminó el tiempo. Inicia sesión de nuevo.'
+                          : 'Tienes ${_reloj(estado.segundosParaExpirar)} para escribir el código. '
+                              'El código cambia cada 30 segundos.',
                       style: tema.textTheme.bodySmall,
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    if (estado.debeReiniciar)
+                    if (bloqueado)
                       AppButton(
                         texto: 'Iniciar sesión de nuevo',
                         icono: Icons.login,
                         expandir: true,
                         onPressed: widget.onVolverAlLogin,
                       )
-                    else ...[
+                    else
                       AppButton(
-                        texto: 'Verificar',
+                        texto: desafio.requiereVinculacion ? 'Vincular y entrar' : 'Verificar',
                         icono: Icons.verified_user_outlined,
                         expandir: true,
                         cargando: estado.verificando,
-                        onPressed: estado.expirado ? null : _verificar,
+                        onPressed: _verificar,
                       ),
-                      const SizedBox(height: AppSpacing.sm),
-                      AppButton(
-                        texto: estado.segundosParaReenviar > 0
-                            ? 'Reenviar código en ${_reloj(estado.segundosParaReenviar)}'
-                            : 'Reenviar código',
-                        icono: Icons.refresh,
-                        variante: AppButtonVariante.texto,
-                        expandir: true,
-                        cargando: estado.reenviando,
-                        onPressed: estado.puedeReenviar && !estado.verificando
-                            ? context.read<VerificacionCubit>().reenviar
-                            : null,
-                      ),
-                    ],
                     const SizedBox(height: AppSpacing.md),
                     Text(
-                      'Nunca compartas este código. Nadie de PagosApp te lo pedirá.',
+                      'Nunca compartas tus códigos. Nadie de PagosApp te los pedirá.',
                       style: tema.textTheme.bodySmall,
                       textAlign: TextAlign.center,
                     ),
@@ -144,29 +137,26 @@ class _VerificarCodigoPageState extends State<VerificarCodigoPage> {
 }
 
 class _Mensaje extends StatelessWidget {
-  const _Mensaje({required this.texto, required this.esError});
+  const _Mensaje({required this.texto});
 
   final String texto;
-  final bool esError;
 
   @override
   Widget build(BuildContext context) {
     final colores = Theme.of(context).colorScheme;
-    final fondo = esError ? colores.errorContainer : colores.secondaryContainer;
-    final frente = esError ? colores.onErrorContainer : colores.onSecondaryContainer;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Semantics(
         liveRegion: true,
         child: Card(
-          color: fondo,
+          color: colores.errorContainer,
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               children: [
-                Icon(esError ? Icons.error_outline : Icons.info_outline, color: frente),
+                Icon(Icons.error_outline, color: colores.onErrorContainer),
                 const SizedBox(width: AppSpacing.sm),
-                Expanded(child: Text(texto, style: TextStyle(color: frente))),
+                Expanded(child: Text(texto, style: TextStyle(color: colores.onErrorContainer))),
               ],
             ),
           ),

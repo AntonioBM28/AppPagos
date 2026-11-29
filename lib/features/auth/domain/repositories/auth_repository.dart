@@ -11,8 +11,6 @@ abstract interface class AuthRepository {
   /// Paso 2: valida el codigo y abre la sesion local.
   Future<Result<void>> verificarCodigo({required String desafioId, required String codigo});
 
-  /// Envia un codigo nuevo para el mismo desafio.
-  Future<Result<DesafioVerificacion>> reenviarCodigo(String desafioId);
 
   /// Cierra la sesion en el servidor y en el dispositivo.
   Future<void> cerrarSesion();

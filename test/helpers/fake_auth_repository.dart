@@ -6,12 +6,7 @@ import 'package:pagosapp/features/auth/domain/entities/credenciales.dart';
 import 'package:pagosapp/features/auth/domain/entities/desafio_verificacion.dart';
 import 'package:pagosapp/features/auth/domain/repositories/auth_repository.dart';
 
-const desafioDePrueba = DesafioVerificacion(
-  id: 'desafio-1',
-  correoEnmascarado: 'an***@gmail.com',
-  expiraEn: Duration(minutes: 5),
-  reenviarEn: Duration(seconds: 60),
-);
+const desafioDePrueba = DesafioVerificacion(id: 'desafio-1', expiraEn: Duration(minutes: 5));
 
 /// Repositorio en memoria: registra las llamadas y responde lo que indique la prueba.
 class FakeAuthRepository implements AuthRepository {
@@ -20,12 +15,10 @@ class FakeAuthRepository implements AuthRepository {
   final SessionManager? sesion;
   final List<Credenciales> logins = [];
   final List<String> codigos = [];
-  int reenvios = 0;
   int cierres = 0;
 
   Result<DesafioVerificacion> Function(Credenciales)? alIniciar;
   Result<void> Function(String codigo)? alVerificar;
-  Result<DesafioVerificacion> Function()? alReenviar;
 
   @override
   Future<Result<DesafioVerificacion>> iniciarSesion(Credenciales credenciales) async {
@@ -36,8 +29,11 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<Result<void>> verificarCodigo({required String desafioId, required String codigo}) async {
     codigos.add(codigo);
-    final resultado = alVerificar?.call(codigo) ??
-        (codigo == '123456' ? const Success<void>(null) : const ErrorResult<void>(ValidationFailure('Código incorrecto')));
+    final resultado =
+        alVerificar?.call(codigo) ??
+        (codigo == '123456'
+            ? const Success<void>(null)
+            : const ErrorResult<void>(ValidationFailure('Código incorrecto')));
     if (resultado.isSuccess) {
       await sesion?.iniciar(
         SessionData(
@@ -51,14 +47,17 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Result<DesafioVerificacion>> reenviarCodigo(String desafioId) async {
-    reenvios++;
-    return alReenviar?.call() ?? const Success(desafioDePrueba);
-  }
-
-  @override
   Future<void> cerrarSesion() async {
     cierres++;
     await sesion?.cerrar();
   }
 }
+
+/// Primera vez: el usuario debe vincular Google Authenticator.
+const desafioConVinculacion = DesafioVerificacion(
+  id: 'desafio-2',
+  expiraEn: Duration(minutes: 5),
+  requiereVinculacion: true,
+  otpauthUri: 'otpauth://totp/PagosApp:antonio%40gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=PagosApp',
+  claveManual: 'JBSW Y3DP EHPK 3PXP',
+);

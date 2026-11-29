@@ -4,14 +4,11 @@
 /// un cuerpo JSON. Cada parte del proyecto agrega aqui las rutas que necesita.
 abstract final class ApiEndpoints {
   // ---------------------------------------------------------------- Autenticacion
-  /// POST: paso 1, correo y contrasena. Envia el codigo por correo.
+  /// POST: paso 1, correo y contrasena. Si falta vincular Google Authenticator trae el QR.
   static const String login = '/auth/login';
 
-  /// POST: paso 2, codigo de verificacion. Abre la sesion.
+  /// POST: paso 2, codigo de Google Authenticator. Abre la sesion.
   static const String verificarCodigo = '/auth/verificar-codigo';
-
-  /// POST: envia un codigo nuevo para el mismo desafio.
-  static const String reenviarCodigo = '/auth/reenviar-codigo';
 
   /// GET: recupera la sesion activa (en web, a partir de la cookie HttpOnly).
   static const String sesion = '/auth/sesion';
@@ -23,6 +20,9 @@ abstract final class ApiEndpoints {
   /// POST: alta (publica, para el autoregistro). PATCH: actualizacion (protegida).
   static const String clientes = '/clientes';
 
+  /// POST: indica si un correo ya esta registrado (publica; valida el registro en tiempo real).
+  static const String clientesCorreoDisponible = '/clientes/correo-disponible';
+
   /// POST: busqueda paginada con filtros (EJECUTIVO).
   static const String clientesConsulta = '/clientes/consulta';
 
@@ -32,14 +32,35 @@ abstract final class ApiEndpoints {
   /// POST: estado, municipio y colonias de un codigo postal (publica).
   static const String codigosPostales = '/codigos-postales/consulta';
 
+  /// POST: consulta del catalogo de productos con filtros (solo lectura).
+  static const String productosConsulta = '/productos/consulta';
+
+  /// GET: productos mas solicitados para el inicio (los calcula el servidor con las compras).
+  static const String productosPopulares = '/productos/populares';
+
+  /// POST: historial de operaciones (ejecutivo: de todos los clientes; cliente: las suyas).
+  static const String historial = '/transacciones/historial';
+
+  /// GET estado / POST alta / PATCH cambio del NIP de transacciones (solo CLIENTE).
+  static const String nip = '/nip';
+
+  /// POST: confirma una compra con el NIP y devuelve el token dinamico.
+  static const String autorizacionCompra = '/transacciones/autorizacion';
+
+  /// POST: ejecuta la compra con el token dinamico (header Idempotency-Key).
+  static const String transacciones = '/transacciones';
+
+  /// POST: abono de saldo a una cuenta (solo EJECUTIVO).
+  static const String cuentasAbonos = '/cuentas/abonos';
+
   /// Peticiones que no requieren sesion, como "METODO ruta": no llevan Authorization y
   /// un 401 en ellas no significa que la sesion expiro. Se incluye el metodo porque
   /// /clientes es publico para registrarse (POST) pero protegido para actualizar (PATCH).
   static const Set<String> publicas = <String>{
     'POST $login',
     'POST $verificarCodigo',
-    'POST $reenviarCodigo',
     'POST $clientes',
+    'POST $clientesCorreoDisponible',
     'POST $codigosPostales',
   };
 

@@ -43,9 +43,25 @@ class CambiarEstatusCliente {
       _repositorio.cambiarEstatus(id, activo: activo);
 }
 
+class AbonarSaldo {
+  const AbonarSaldo(this._repositorio);
+  final ClientesRepository _repositorio;
+
+  Future<Result<AbonoSaldo>> call(String numeroCuenta, {required double monto, String? concepto}) =>
+      _repositorio.abonarSaldo(numeroCuenta, monto: monto, concepto: concepto);
+}
+
 class ConsultarCodigoPostal {
   const ConsultarCodigoPostal(this._repositorio);
   final ClientesRepository _repositorio;
 
   Future<Result<InfoCodigoPostal>> call(String codigoPostal) => _repositorio.consultarCodigoPostal(codigoPostal);
+}
+
+/// Revisa al momento si el correo que se escribe en el registro ya existe.
+class ConsultarCorreoDisponible {
+  const ConsultarCorreoDisponible(this._repositorio);
+  final ClientesRepository _repositorio;
+
+  Future<Result<bool>> call(String correo) => _repositorio.correoDisponible(correo);
 }

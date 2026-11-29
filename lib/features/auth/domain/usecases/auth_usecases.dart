@@ -39,13 +39,6 @@ class VerificarCodigo {
   }
 }
 
-class ReenviarCodigo {
-  const ReenviarCodigo(this._repositorio);
-
-  final AuthRepository _repositorio;
-
-  Future<Result<DesafioVerificacion>> call(String desafioId) => _repositorio.reenviarCodigo(desafioId);
-}
 
 class CerrarSesion {
   const CerrarSesion(this._repositorio);

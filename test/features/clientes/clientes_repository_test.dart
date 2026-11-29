@@ -36,7 +36,7 @@ Map<String, dynamic> clienteJson({bool activo = true}) => {
         'estado': 'Guanajuato',
         'pais': 'MEX',
       },
-      'ocupacion': 'EMPLEADO_SECTOR_PRIVADO',
+      'ocupacion': 'INGENIERO_SISTEMAS',
       'empresa': 'ACME',
       'rangoIngresoMensual': 'DE_20001_A_35000',
       'activo': activo,
@@ -81,7 +81,7 @@ void main() {
     expect(cuerpo['fechaNacimiento'], '1990-05-12');
     expect(cuerpo['sexo'], 'H');
     expect(cuerpo['password'], 'Segura#2026');
-    expect(cuerpo['ocupacion'], 'EMPLEADO_SECTOR_PRIVADO');
+    expect(cuerpo['ocupacion'], 'INGENIERO_SISTEMAS');
     expect(cuerpo['rangoIngresoMensual'], 'DE_20001_A_35000');
     expect(cuerpo.containsKey('ingresoMensual'), isFalse);
     expect(cuerpo.containsKey('telefonoAlternativo'), isFalse);
@@ -193,6 +193,27 @@ void main() {
 
     expect(info.colonias, ['Centro', 'Obregón']);
     expect(adapter.peticiones, hasLength(1));
+  });
+
+  test('correo disponible: envia el correo y lee la respuesta', () async {
+    final repo = repositorio(
+      (_) async => respuestaJson(200, {'codigo': 0, 'mensaje': 'Ese correo ya esta registrado', 'disponible': false}),
+    );
+
+    final disponible = (await repo.correoDisponible('jose@mail.com')).dataOrNull;
+
+    expect(disponible, isFalse);
+    expect(adapter.peticiones.single.path, ApiEndpoints.clientesCorreoDisponible);
+    expect(adapter.peticiones.single.data, {'correo': 'jose@mail.com'});
+    expect(ApiEndpoints.esPublica(ApiEndpoints.clientesCorreoDisponible, 'POST'), isTrue);
+  });
+
+  test('correo disponible: una respuesta sin el campo disponible es un error', () async {
+    final repo = repositorio((_) async => respuestaJson(200, {'codigo': 0, 'mensaje': 'Exito'}));
+
+    final resultado = await repo.correoDisponible('jose@mail.com');
+
+    expect(resultado.dataOrNull, isNull);
   });
 
   test('cambiar el codigo postal envia tambien la colonia para validarla', () {

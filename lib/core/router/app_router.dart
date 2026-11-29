@@ -7,14 +7,21 @@ import '../../features/auth/presentation/cubit/login_cubit.dart';
 import '../../features/auth/presentation/cubit/verificacion_cubit.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/verificar_codigo_page.dart';
+import '../../features/catalogo/domain/entities/producto.dart';
+import '../../features/catalogo/presentation/cubit/catalogo_cubit.dart';
 import '../../features/catalogo/presentation/pages/catalogo_page.dart';
 import '../../features/clientes/domain/entities/cliente.dart';
+import '../../features/compras/presentation/compra_cubit.dart';
+import '../../features/compras/presentation/pages/compra_page.dart';
+import '../../features/compras/presentation/pages/nip_page.dart';
 import '../../features/clientes/presentation/cubit/clientes_cubits.dart';
 import '../../features/clientes/presentation/pages/cliente_detalle_page.dart';
 import '../../features/clientes/presentation/pages/clientes_page.dart';
 import '../../features/clientes/presentation/pages/editar_cliente_page.dart';
 import '../../features/clientes/presentation/pages/registro_cliente_page.dart';
+import '../../features/historial/presentation/historial_cubit.dart';
 import '../../features/historial/presentation/pages/historial_page.dart';
+import '../../features/inicio/presentation/inicio_cubit.dart';
 import '../../features/inicio/presentation/pages/inicio_page.dart';
 import '../../features/perfil/presentation/pages/perfil_page.dart';
 import '../result/result.dart';
@@ -35,6 +42,12 @@ class FabricasCubits {
     required this.clienteDetalle,
     required this.editarCliente,
     required this.consultarCodigoPostal,
+    required this.consultarCorreoDisponible,
+    required this.catalogo,
+    required this.historial,
+    required this.compra,
+    required this.nip,
+    required this.inicio,
   });
 
   final LoginCubit Function() login;
@@ -45,37 +58,50 @@ class FabricasCubits {
   final ClienteDetalleCubit Function(int id) clienteDetalle;
   final EditarClienteCubit Function() editarCliente;
   final Future<Result<InfoCodigoPostal>> Function(String codigoPostal) consultarCodigoPostal;
+  final Future<Result<bool>> Function(String correo) consultarCorreoDisponible;
+  final CatalogoCubit Function() catalogo;
+  final HistorialCubit Function() historial;
+  final CompraCubit Function() compra;
+  final NipCubit Function() nip;
+
+  /// Recibe el clienteId de la sesion (nulo para el EJECUTIVO).
+  final InicioCubit Function(int? clienteId) inicio;
 }
 
 /// Crea el router. Se vuelve a evaluar el redirect cada vez que cambia la sesion.
 GoRouter crearRouter(SessionManager sesion, FabricasCubits cubits) {
   bool esEjecutivo() => sesion.datos?.esEjecutivo ?? false;
 
-  Widget detalle(int id, {required String titulo, required String Function(int) rutaEditar, bool administrar = false}) =>
-      BlocProvider(
-        create: (_) => cubits.clienteDetalle(id),
-        child: Builder(
-          builder: (context) => ClienteDetallePage(
-            titulo: titulo,
-            puedeCambiarEstatus: administrar,
-            onEditar: (id) => context.push<ClienteDetalle>(rutaEditar(id)),
-          ),
-        ),
-      );
+  Widget detalle(
+    int id, {
+    required String titulo,
+    required String Function(int) rutaEditar,
+    bool administrar = false,
+  }) => BlocProvider(
+    create: (_) => cubits.clienteDetalle(id),
+    child: Builder(
+      builder: (context) => ClienteDetallePage(
+        titulo: titulo,
+        puedeCambiarEstatus: administrar,
+        onEditar: (id) => context.push<ClienteDetalle>(rutaEditar(id)),
+      ),
+    ),
+  );
 
   Widget editar(int id) => MultiBlocProvider(
-        providers: [
-          BlocProvider(create: (_) => cubits.clienteDetalle(id)),
-          BlocProvider(create: (_) => cubits.editarCliente()),
-        ],
-        child: Builder(
-          builder: (context) => EditarClientePage(
-            consultarCodigoPostal: cubits.consultarCodigoPostal,
-            onGuardado: (detalle) => context.pop(detalle),
-            onCancelar: () => context.pop(),
-          ),
-        ),
-      );
+    providers: [
+      BlocProvider(create: (_) => cubits.clienteDetalle(id)),
+      BlocProvider(create: (_) => cubits.editarCliente()),
+    ],
+    child: Builder(
+      builder: (context) => EditarClientePage(
+        consultarCodigoPostal: cubits.consultarCodigoPostal,
+        consultarCorreoDisponible: cubits.consultarCorreoDisponible,
+        onGuardado: (detalle) => context.pop(detalle),
+        onCancelar: () => context.pop(),
+      ),
+    ),
+  );
 
   return GoRouter(
     initialLocation: AppRoutes.inicio,
@@ -85,9 +111,7 @@ GoRouter crearRouter(SessionManager sesion, FabricasCubits cubits) {
     routes: [
       GoRoute(
         path: AppRoutes.cargando,
-        builder: (context, state) => const Scaffold(
-          body: LoadingView(mensaje: 'Verificando tu sesión'),
-        ),
+        builder: (context, state) => const Scaffold(body: LoadingView(mensaje: 'Verificando tu sesión')),
       ),
       GoRoute(
         path: AppRoutes.login,
@@ -120,6 +144,7 @@ GoRouter crearRouter(SessionManager sesion, FabricasCubits cubits) {
           create: (_) => cubits.registroCliente(),
           child: RegistroClientePage(
             consultarCodigoPostal: cubits.consultarCodigoPostal,
+            consultarCorreoDisponible: cubits.consultarCorreoDisponible,
             onRegistrado: (_) => context.go(AppRoutes.login),
             onCancelar: () => context.go(AppRoutes.login),
           ),
@@ -129,7 +154,23 @@ GoRouter crearRouter(SessionManager sesion, FabricasCubits cubits) {
         builder: (context, state, shell) => AppShell(navigationShell: shell, esEjecutivo: esEjecutivo()),
         // El orden de las ramas debe coincidir con _destinos en app_shell.dart
         branches: [
-          _rama(AppRoutes.inicio, (_, _) => const InicioPage()),
+          _rama(
+            AppRoutes.inicio,
+            (context, _) => BlocProvider(
+              create: (_) => cubits.inicio(sesion.datos?.clienteId),
+              child: InicioPage(
+                esEjecutivo: esEjecutivo(),
+                usuario: sesion.datos?.usuario,
+                onVerCatalogo: () => context.go(AppRoutes.catalogo),
+                onVerHistorial: () => context.go(AppRoutes.historial),
+                onComprar: esEjecutivo() ? null : (producto) => context.go(AppRoutes.compra, extra: producto),
+                onMisDatos: sesion.datos?.clienteId == null ? null : () => context.go(AppRoutes.misDatos),
+                onNip: esEjecutivo() ? null : () => context.go(AppRoutes.nipTransacciones),
+                onClientes: esEjecutivo() ? () => context.go(AppRoutes.clientes) : null,
+                onNuevoCliente: esEjecutivo() ? () => context.go(AppRoutes.clienteNuevo) : null,
+              ),
+            ),
+          ),
           _rama(
             AppRoutes.clientes,
             (context, _) => BlocProvider(
@@ -147,6 +188,7 @@ GoRouter crearRouter(SessionManager sesion, FabricasCubits cubits) {
                   child: RegistroClientePage(
                     porEjecutivo: true,
                     consultarCodigoPostal: cubits.consultarCodigoPostal,
+                    consultarCorreoDisponible: cubits.consultarCorreoDisponible,
                     onRegistrado: (registro) => context.go(AppRoutes.clienteDetalle(registro.cliente.id)),
                     onCancelar: () => context.go(AppRoutes.clientes),
                   ),
@@ -172,8 +214,38 @@ GoRouter crearRouter(SessionManager sesion, FabricasCubits cubits) {
               ),
             ],
           ),
-          _rama(AppRoutes.catalogo, (_, _) => const CatalogoPage()),
-          _rama(AppRoutes.historial, (_, _) => const HistorialPage()),
+          _rama(
+            AppRoutes.catalogo,
+            (context, _) => BlocProvider(
+              create: (_) => cubits.catalogo(),
+              // Solo el CLIENTE compra; el EJECUTIVO consulta el catalogo
+              child: CatalogoPage(
+                onComprar: esEjecutivo() ? null : (producto) => context.push(AppRoutes.compra, extra: producto),
+              ),
+            ),
+            rutas: [
+              GoRoute(
+                path: 'comprar',
+                // El producto viaja en extra; si se recarga la pagina se vuelve al catalogo
+                redirect: (_, state) => state.extra is Producto ? null : AppRoutes.catalogo,
+                builder: (context, state) => BlocProvider(
+                  create: (_) => cubits.compra(),
+                  child: CompraPage(
+                    producto: state.extra! as Producto,
+                    onTerminar: () => context.pop(),
+                    onVerCompras: () => context.go(AppRoutes.historial),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          _rama(
+            AppRoutes.historial,
+            (_, _) => BlocProvider(
+              create: (_) => cubits.historial(),
+              child: HistorialPage(esEjecutivo: esEjecutivo()),
+            ),
+          ),
           _rama(
             AppRoutes.perfil,
             (context, _) => BlocProvider(
@@ -181,9 +253,17 @@ GoRouter crearRouter(SessionManager sesion, FabricasCubits cubits) {
               child: PerfilPage(
                 sesion: sesion.datos,
                 onMisDatos: sesion.datos?.clienteId == null ? null : () => context.go(AppRoutes.misDatos),
+                onNip: esEjecutivo() ? null : () => context.go(AppRoutes.nipTransacciones),
               ),
             ),
             rutas: [
+              GoRoute(
+                path: 'nip',
+                builder: (context, state) => BlocProvider(
+                  create: (_) => cubits.nip(),
+                  child: NipPage(onTerminar: () => context.go(AppRoutes.perfil)),
+                ),
+              ),
               // Datos del propio cliente (el EJECUTIVO no es cliente y no la ve)
               GoRoute(
                 path: 'datos',
@@ -216,20 +296,19 @@ StatefulShellBranch _rama(
   String ruta,
   Widget Function(BuildContext context, GoRouterState state) pagina, {
   List<RouteBase> rutas = const [],
-}) =>
-    StatefulShellBranch(
-      routes: [GoRoute(path: ruta, builder: pagina, routes: rutas)],
-    );
+}) => StatefulShellBranch(
+  routes: [GoRoute(path: ruta, builder: pagina, routes: rutas)],
+);
 
 class _NoEncontrado extends StatelessWidget {
   const _NoEncontrado();
 
   @override
   Widget build(BuildContext context) => const Scaffold(
-        body: EmptyView(
-          icono: Icons.search_off,
-          titulo: 'Página no encontrada',
-          mensaje: 'La dirección que buscas no existe.',
-        ),
-      );
+    body: EmptyView(
+      icono: Icons.search_off,
+      titulo: 'Página no encontrada',
+      mensaje: 'La dirección que buscas no existe.',
+    ),
+  );
 }

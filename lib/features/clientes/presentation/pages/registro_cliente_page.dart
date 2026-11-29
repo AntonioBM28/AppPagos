@@ -14,6 +14,7 @@ import '../widgets/formulario_cliente.dart';
 class RegistroClientePage extends StatelessWidget {
   const RegistroClientePage({
     required this.consultarCodigoPostal,
+    required this.consultarCorreoDisponible,
     required this.onRegistrado,
     this.porEjecutivo = false,
     this.onCancelar,
@@ -21,6 +22,7 @@ class RegistroClientePage extends StatelessWidget {
   });
 
   final Future<Result<InfoCodigoPostal>> Function(String) consultarCodigoPostal;
+  final Future<Result<bool>> Function(String correo) consultarCorreoDisponible;
   final ValueChanged<RegistroCliente> onRegistrado;
   final bool porEjecutivo;
   final VoidCallback? onCancelar;
@@ -38,7 +40,7 @@ class RegistroClientePage extends StatelessWidget {
                   'Puede iniciar sesión con ${registro.usuario}.'
               : 'Tu número de cuenta es ${registro.numeroCuenta}.\n\n'
                   'Inicia sesión con ${registro.usuario} y la contraseña que elegiste. '
-                  'Te enviaremos un código a tu correo para confirmar que eres tú.',
+                  'La primera vez te pediremos vincular Google Authenticator para confirmar que eres tú.',
         ),
         actions: [
           FilledButton(
@@ -84,6 +86,7 @@ class RegistroClientePage extends StatelessWidget {
                 ],
                 FormularioCliente(
                   consultarCodigoPostal: consultarCodigoPostal,
+                  consultarCorreoDisponible: consultarCorreoDisponible,
                   textoBoton: porEjecutivo ? 'Registrar cliente' : 'Crear mi cuenta',
                   guardando: estado.guardando,
                   onGuardar: (datos, password) =>

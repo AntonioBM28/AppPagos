@@ -14,11 +14,7 @@ class FakeAdapter implements HttpClientAdapter {
   final List<RequestOptions> peticiones = [];
 
   @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) {
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) {
     peticiones.add(options);
     return _responder(options);
   }
@@ -27,11 +23,7 @@ class FakeAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-ResponseBody respuestaJson(
-  int status,
-  Object? body, {
-  Map<String, List<String>> headers = const {},
-}) =>
+ResponseBody respuestaJson(int status, Object? body, {Map<String, List<String>> headers = const {}}) =>
     ResponseBody.fromString(
       jsonEncode(body),
       status,
@@ -41,18 +33,16 @@ ResponseBody respuestaJson(
       },
     );
 
-ResponseBody respuestaTexto(int status, String body) =>
-    ResponseBody.fromString(
-      body,
-      status,
-      headers: {
-        Headers.contentTypeHeader: ['text/html'],
-      },
-    );
+ResponseBody respuestaTexto(int status, String body) => ResponseBody.fromString(
+  body,
+  status,
+  headers: {
+    Headers.contentTypeHeader: ['text/html'],
+  },
+);
 
 Dio dioDePrueba(FakeAdapter adapter, {List<Interceptor> interceptores = const []}) {
-  final dio = Dio(BaseOptions(baseUrl: 'https://api.prueba.local'))
-    ..httpClientAdapter = adapter;
+  final dio = Dio(BaseOptions(baseUrl: 'https://api.prueba.local'))..httpClientAdapter = adapter;
   dio.interceptors.addAll(interceptores);
   return dio;
 }
