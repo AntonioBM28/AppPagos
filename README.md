@@ -47,11 +47,32 @@ flutter run -d chrome --dart-define-from-file=config/dev.json  # web
 
 ```bash
 flutter build apk --release --dart-define-from-file=config/prod.json
-flutter build web --release --dart-define-from-file=config/prod.json
+flutter build web --release --dart-define=API_BASE_URL=/api --dart-define=APP_ENV=prod
 ```
 
-El build web (`build/web`) se publica en el mismo dominio que la API. Usa URLs limpias
-(`/historial`), así que el servidor debe responder `index.html` en cualquier ruta de la app.
+La app móvil llama directo a la API (`https://pwa-n5ip.onrender.com`, en `config/prod.json`).
+
+## Despliegue de la web en Render (Static Site)
+
+La web llama a la API por **`/api` en su propio dominio** y Render reenvía esa ruta a la API.
+Así la cookie de sesión (`HttpOnly; Secure; SameSite=Strict`) y la de CSRF son del mismo sitio
+que la página: el navegador las envía (incluso Safari, que bloquea cookies de otros dominios) y
+no hace falta CORS.
+
+| Campo en Render | Valor |
+| --- | --- |
+| Build Command | `bash scripts/render_build_web.sh` (descarga Flutter 3.50.1 y compila) |
+| Publish Directory | `build/web` |
+
+**Redirects/Rewrites** (en este orden):
+
+| Source | Destination | Action |
+| --- | --- | --- |
+| `/api/*` | `https://pwa-n5ip.onrender.com/*` | Rewrite |
+| `/*` | `/index.html` | Rewrite |
+
+La primera regla es el proxy hacia la API; la segunda hace que las URLs limpias (`/historial`)
+carguen la app al recargar la página.
 
 ## Calidad
 
