@@ -44,7 +44,7 @@ const solicitud = SolicitudCompra(
 
 void main() {
   group('Repositorio', () {
-    test('la compra envia el token y la Idempotency-Key, y un rechazo (codigo 1) es un ticket', () async {
+    test('la compra envia el codigo de Google Authenticator y la Idempotency-Key; un rechazo es un ticket', () async {
       final adapter = FakeAdapter(
         (_) async => respuestaJson(200, {
           'codigo': 1,
@@ -67,7 +67,8 @@ void main() {
 
       final ticket = (await repo.comprar(
         solicitud,
-        const TokenDinamico(autorizacionId: 'aut-1', token: '48213907', vigencia: Duration(seconds: 60)),
+        const AutorizacionCompra(autorizacionId: 'aut-1', vigencia: Duration(minutes: 3)),
+        codigoAutenticador: '654321',
         claveIdempotencia: 'clave-123456',
       ))
           .dataOrNull!;
@@ -82,7 +83,7 @@ void main() {
         'monto': 100.0,
         'destino': '5512345678',
         'autorizacionId': 'aut-1',
-        'tokenDinamico': '48213907',
+        'codigoAutenticador': '654321',
       });
       expect(ticket.estado, EstadoOperacion.rechazada);
       expect(ticket.cargoAplicado, 0);
@@ -96,17 +97,17 @@ void main() {
           'codigo': 0,
           'mensaje': 'ok',
           'autorizacionId': 'aut-1',
-          'tokenDinamico': '48213907',
-          'vigenciaSegundos': 60,
+          'codigoAutenticador': '654321',
+          'vigenciaSegundos': 180,
         }),
       );
       final repo = ComprasRepositoryImpl(ApiClient(dioDePrueba(adapter, interceptores: [const ErrorInterceptor()])));
 
-      final token = (await repo.autorizar(solicitud, '2580')).dataOrNull!;
+      final autorizacion = (await repo.autorizar(solicitud, '2580')).dataOrNull!;
 
       expect(adapter.peticiones.single.path, '/transacciones/autorizacion');
       expect((adapter.peticiones.single.data as Map)['nip'], '2580');
-      expect(token.vigencia, const Duration(seconds: 60));
+      expect(autorizacion.vigencia, const Duration(minutes: 3));
     });
   });
 
@@ -119,7 +120,7 @@ void main() {
           )),
         );
 
-    test('sin NIP pide crearlo; con token vencido regresa a confirmar el NIP', () async {
+    test('sin NIP pide crearlo; si se acaba el tiempo del codigo regresa a confirmar el NIP', () async {
       final repo = FakeComprasRepository();
       final c = cubit(repo);
       await c.iniciar();
@@ -130,11 +131,11 @@ void main() {
       expect(c.state.paso, PasoCompra.nip);
 
       await c.confirmarNip('2580');
-      expect(c.state.paso, PasoCompra.token);
+      expect(c.state.paso, PasoCompra.codigo);
 
-      c.tokenExpirado();
+      c.autorizacionExpirada();
       expect(c.state.paso, PasoCompra.nip);
-      expect(c.state.error, contains('expiró'));
+      expect(c.state.error, contains('Se terminó el tiempo'));
       await c.close();
     });
 
@@ -145,10 +146,10 @@ void main() {
       c.continuar(solicitud);
       await c.confirmarNip('2580');
 
-      await c.autorizarPago();
-      expect(c.state.paso, PasoCompra.token);
+      await c.autorizarPago('123456');
+      expect(c.state.paso, PasoCompra.codigo);
       repo.fallaCompra = null;
-      await c.autorizarPago();
+      await c.autorizarPago('123456');
 
       expect(c.state.paso, PasoCompra.ticket);
       expect(repo.compras[0].$3, repo.compras[1].$3);
@@ -157,7 +158,7 @@ void main() {
   });
 
   group('Pantallas', () {
-    testWidgets('primera compra del cliente: crea su NIP, lo confirma, autoriza con token y ve el ticket rechazado',
+    testWidgets('primera compra: crea su NIP, lo confirma, autoriza con Google Authenticator y ve el ticket',
         (tester) async {
       final compras = FakeComprasRepository();
       final app = await prueba.abrirApp(tester, sesionRemota: prueba.sesionCliente(), compras: compras);
@@ -189,18 +190,21 @@ void main() {
       expect(find.textContaining('NIP incorrecto'), findsOneWidget);
       await teclear(tester, '2580');
 
-      // Token dinamico
-      expect(find.text('Token dinámico generado'), findsOneWidget);
-      // El token nunca se muestra, ni completo ni en partes
-      expect(find.textContaining('48213907'), findsNothing);
-      expect(find.textContaining('4821'), findsNothing);
-      expect(find.textContaining('Vence en'), findsOneWidget);
+      // Codigo de Google Authenticator (valida antes de enviar y deja reintentar si es incorrecto)
+      expect(find.text('Confirma con Google Authenticator'), findsOneWidget);
+      expect(find.textContaining('para confirmar'), findsOneWidget);
+      await tocar(tester, find.text('Autorizar pago'));
+      expect(find.text('Escribe los 6 dígitos del código'), findsOneWidget);
+      expect(compras.compras, isEmpty);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Código de Google Authenticator'), '000000');
+      await tocar(tester, find.text('Autorizar pago'));
+      expect(find.textContaining('es incorrecto'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Código de Google Authenticator'), '123456');
       await tocar(tester, find.text('Autorizar pago'));
 
       // Ticket
-      expect(compras.compras.single.$1.destino, '5512345678');
-      // ...pero la app si lo envia al autorizar
-      expect(compras.compras.single.$2.token, '48213907');
+      expect(compras.compras.last.$1.destino, '5512345678');
+      expect(compras.compras.last.$2, '123456');
       expect(find.text('Operación rechazada'), findsOneWidget);
       expect(find.text('No se realizó ningún cargo a tu cuenta'), findsOneWidget);
       expect(find.text('Motivo del rechazo'), findsOneWidget);
@@ -208,6 +212,8 @@ void main() {
       expect(find.text('Cargo aplicado'), findsOneWidget);
       expect(find.text(r'$0.00'), findsOneWidget);
       expect(find.text('******0009'), findsOneWidget);
+      expect(find.text('LEYENDA'), findsOneWidget);
+      expect(find.text('Recarga valida por 30 dias. Consulta terminos en tu operador.'), findsOneWidget);
 
       await tocar(tester, find.text('Listo'));
       expect(find.text('2 producto(s)'), findsOneWidget);

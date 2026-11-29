@@ -21,6 +21,30 @@ class CatalogoRepositoryImpl implements CatalogoRepository {
     }
   }
 
+  @override
+  Future<Result<List<ProductoPopular>>> populares() async {
+    try {
+      final respuesta = await _api.get(ApiEndpoints.productosPopulares);
+      return Success(listaPopulares(respuesta.data));
+    } on AppException catch (e) {
+      return ErrorResult(Failure.fromException(e));
+    }
+  }
+
+  static List<ProductoPopular> listaPopulares(Map<String, dynamic> json) {
+    try {
+      return [
+        for (final p in json['productos'] as List<dynamic>? ?? const [])
+          ProductoPopular(
+            producto: producto(p as Map<String, dynamic>),
+            solicitudes: (p['solicitudes'] as num?)?.toInt() ?? 0,
+          ),
+      ];
+    } on Object {
+      throw const InvalidResponseException();
+    }
+  }
+
   /// Solo se envian los filtros con valor; el servidor los combina (AND).
   static Map<String, dynamic> cuerpo(FiltroProductos f) {
     final texto = f.texto?.trim();

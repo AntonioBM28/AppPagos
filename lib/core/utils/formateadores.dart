@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 /// Formateadores de entrada: impiden escribir caracteres invalidos en lugar de solo
 /// marcar el error despues.
 abstract final class Formateadores {
-  /// Solo letras (con acentos y ene) y espacios. Nada de numeros ni simbolos.
+  /// Solo letras (con acentos y ene) y un espacio entre palabras, hasta 50 caracteres.
+  /// Nada de numeros ni simbolos, ni espacios al inicio o repetidos.
   static final List<TextInputFormatter> soloLetras = [
     FilteringTextInputFormatter.allow(RegExp('[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]')),
+    const EspaciosSimplesFormatter(),
     LengthLimitingTextInputFormatter(50),
   ];
 
@@ -55,4 +57,13 @@ class MinusculasFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) =>
       newValue.copyWith(text: newValue.text.toLowerCase());
+}
+
+/// Rechaza la tecla que dejaria un espacio al inicio o dos espacios seguidos.
+class EspaciosSimplesFormatter extends TextInputFormatter {
+  const EspaciosSimplesFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) =>
+      newValue.text.startsWith(' ') || newValue.text.contains('  ') ? oldValue : newValue;
 }

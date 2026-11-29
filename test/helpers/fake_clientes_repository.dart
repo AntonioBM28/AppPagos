@@ -7,32 +7,32 @@ import 'package:pagosapp/features/clientes/domain/repositories/clientes_reposito
 
 /// Cliente valido de ejemplo: CURP, RFC, fecha y sexo coinciden entre si.
 Cliente clienteDePrueba({int id = 7, bool activo = true}) => Cliente(
-      id: id,
-      nombre: 'Jose',
-      segundoNombre: 'Antonio',
-      apellidoPaterno: 'Balderas',
-      apellidoMaterno: 'Martinez',
-      fechaNacimiento: DateTime(1990, 5, 12),
-      curp: 'BAMJ900512HGTLRS09',
-      rfc: 'BAMJ900512AB1',
-      sexo: Sexo.h,
-      nacionalidad: 'MEX',
-      estadoCivil: EstadoCivil.soltero,
-      correo: 'jose@mail.com',
-      telefonoMovil: '5512345678',
-      domicilio: const Domicilio(
-        calle: 'Hidalgo',
-        numeroExterior: '10',
-        colonia: 'Centro',
-        codigoPostal: '37000',
-        municipio: 'León',
-        estado: 'Guanajuato',
-      ),
-      ocupacion: Ocupacion.empleadoSectorPrivado,
-      empresa: 'ACME',
-      rangoIngresoMensual: RangoIngreso.de20001a35000,
-      activo: activo,
-    );
+  id: id,
+  nombre: 'Jose',
+  segundoNombre: 'Antonio',
+  apellidoPaterno: 'Balderas',
+  apellidoMaterno: 'Martinez',
+  fechaNacimiento: DateTime(1990, 5, 12),
+  curp: 'BAMJ900512HGTLRS09',
+  rfc: 'BAMJ900512AB1',
+  sexo: Sexo.h,
+  nacionalidad: 'MEX',
+  estadoCivil: EstadoCivil.soltero,
+  correo: 'jose@mail.com',
+  telefonoMovil: '5512345678',
+  domicilio: const Domicilio(
+    calle: 'Hidalgo',
+    numeroExterior: '10',
+    colonia: 'Centro',
+    codigoPostal: '37000',
+    municipio: 'León',
+    estado: 'Guanajuato',
+  ),
+  ocupacion: Ocupacion.ingenieroSistemas,
+  empresa: 'ACME',
+  rangoIngresoMensual: RangoIngreso.de20001a35000,
+  activo: activo,
+);
 
 const infoCpDePrueba = InfoCodigoPostal(
   codigoPostal: '37000',
@@ -76,11 +76,14 @@ class FakeClientesRepository implements ClientesRepository {
   }
 
   @override
-  Future<Result<ClienteDetalle>> detalle(int id) async =>
-      Success(ClienteDetalle(
-        cliente: cliente,
-        cuentas: [CuentaResumen(numeroCuenta: '1000000009', estatus: cliente.activo ? 'ACTIVA' : 'INACTIVA', saldo: saldo)],
-      ));
+  Future<Result<ClienteDetalle>> detalle(int id) async => Success(
+    ClienteDetalle(
+      cliente: cliente,
+      cuentas: [
+        CuentaResumen(numeroCuenta: '1000000009', estatus: cliente.activo ? 'ACTIVA' : 'INACTIVA', saldo: saldo),
+      ],
+    ),
+  );
 
   @override
   Future<Result<ClienteDetalle>> actualizar(Cliente original, DatosCliente nuevos) async {
@@ -105,6 +108,16 @@ class FakeClientesRepository implements ClientesRepository {
     abonos.add((numeroCuenta: numeroCuenta, monto: monto, concepto: concepto));
     saldo += monto;
     return Success(AbonoSaldo(numeroCuenta: numeroCuenta, monto: monto, saldo: saldo));
+  }
+
+  /// Correos que ya estan registrados (el del cliente de prueba y el del ejecutivo).
+  final Set<String> correosRegistrados = {'jose@mail.com', 'ejecutivo@mail.com'};
+  final List<String> correosConsultados = [];
+
+  @override
+  Future<Result<bool>> correoDisponible(String correo) async {
+    correosConsultados.add(correo);
+    return Success(!correosRegistrados.contains(correo));
   }
 
   @override

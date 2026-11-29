@@ -4,14 +4,11 @@
 /// un cuerpo JSON. Cada parte del proyecto agrega aqui las rutas que necesita.
 abstract final class ApiEndpoints {
   // ---------------------------------------------------------------- Autenticacion
-  /// POST: paso 1, correo y contrasena. Envia el codigo por correo.
+  /// POST: paso 1, correo y contrasena. Si falta vincular Google Authenticator trae el QR.
   static const String login = '/auth/login';
 
-  /// POST: paso 2, codigo de verificacion. Abre la sesion.
+  /// POST: paso 2, codigo de Google Authenticator. Abre la sesion.
   static const String verificarCodigo = '/auth/verificar-codigo';
-
-  /// POST: envia un codigo nuevo para el mismo desafio.
-  static const String reenviarCodigo = '/auth/reenviar-codigo';
 
   /// GET: recupera la sesion activa (en web, a partir de la cookie HttpOnly).
   static const String sesion = '/auth/sesion';
@@ -22,6 +19,9 @@ abstract final class ApiEndpoints {
   // ---------------------------------------------------------------- Clientes
   /// POST: alta (publica, para el autoregistro). PATCH: actualizacion (protegida).
   static const String clientes = '/clientes';
+
+  /// POST: indica si un correo ya esta registrado (publica; valida el registro en tiempo real).
+  static const String clientesCorreoDisponible = '/clientes/correo-disponible';
 
   /// POST: busqueda paginada con filtros (EJECUTIVO).
   static const String clientesConsulta = '/clientes/consulta';
@@ -34,6 +34,9 @@ abstract final class ApiEndpoints {
 
   /// POST: consulta del catalogo de productos con filtros (solo lectura).
   static const String productosConsulta = '/productos/consulta';
+
+  /// GET: productos mas solicitados para el inicio (los calcula el servidor con las compras).
+  static const String productosPopulares = '/productos/populares';
 
   /// POST: historial de operaciones (ejecutivo: de todos los clientes; cliente: las suyas).
   static const String historial = '/transacciones/historial';
@@ -56,8 +59,8 @@ abstract final class ApiEndpoints {
   static const Set<String> publicas = <String>{
     'POST $login',
     'POST $verificarCodigo',
-    'POST $reenviarCodigo',
     'POST $clientes',
+    'POST $clientesCorreoDisponible',
     'POST $codigosPostales',
   };
 

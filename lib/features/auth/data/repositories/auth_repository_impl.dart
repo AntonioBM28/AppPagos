@@ -33,9 +33,6 @@ class AuthRepositoryImpl implements AuthRepository {
         await _sesion.iniciar(datos, token: json['token'] as String?);
       });
 
-  @override
-  Future<Result<DesafioVerificacion>> reenviarCodigo(String desafioId) =>
-      _ejecutar(() async => DesafioVerificacionModel.fromJson(await _remoto.reenviarCodigo(desafioId)));
 
   /// Aunque el servidor no responda (sin red, sesion ya cerrada), la sesion local se
   /// borra: el usuario pidio salir.

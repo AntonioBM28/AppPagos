@@ -23,11 +23,9 @@ const _credenciales = Credenciales(correo: 'antonio@gmail.com', password: 'Linux
 
 Map<String, Object?> _desafio() => {
       'codigo': 0,
-      'mensaje': 'Te enviamos un codigo',
+      'mensaje': 'Escribe el codigo de Google Authenticator',
       'desafioId': 'desafio-1',
-      'correoEnmascarado': 'an***@gmail.com',
       'expiraEnSegundos': 300,
-      'reenviarEnSegundos': 60,
     };
 
 Map<String, Object?> _login({String? token}) => {
@@ -69,11 +67,42 @@ void main() {
 
       final desafio = resultado.dataOrNull!;
       expect(desafio.id, 'desafio-1');
-      expect(desafio.reenviarEn, const Duration(seconds: 60));
+      expect(desafio.expiraEn, const Duration(minutes: 5));
+      expect(desafio.requiereVinculacion, isFalse);
       final cuerpo = adapter.peticiones.single.data as Map<String, dynamic>;
       expect(cuerpo['plataforma'], 'WEB');
       expect(cuerpo['dispositivo'], 'dispositivo-1');
       expect(cuerpo['cerrarSesionAnterior'], false);
+    });
+
+    test('primera vez: trae el QR y la clave para vincular Google Authenticator', () async {
+      final repo = repositorio(
+        (_) async => respuestaJson(202, {
+          ..._desafio(),
+          'requiereVinculacion': true,
+          'otpauthUri': 'otpauth://totp/PagosApp:antonio%40gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=PagosApp',
+          'claveManual': 'JBSW Y3DP EHPK 3PXP',
+        }),
+      );
+
+      final desafio = (await repo.iniciarSesion(_credenciales)).dataOrNull!;
+
+      expect(desafio.requiereVinculacion, isTrue);
+      expect(desafio.otpauthUri, startsWith('otpauth://totp/PagosApp'));
+      expect(desafio.claveManual, 'JBSW Y3DP EHPK 3PXP');
+    });
+
+    test('un QR que no es otpauth://totp se rechaza', () async {
+      final repo = repositorio(
+        (_) async => respuestaJson(202, {
+          ..._desafio(),
+          'requiereVinculacion': true,
+          'otpauthUri': 'https://sitio-malicioso.test',
+          'claveManual': 'X',
+        }),
+      );
+
+      expect((await repo.iniciarSesion(_credenciales)).failureOrNull, isA<InvalidResponseFailure>());
     });
 
     test('un 409 con sesionActiva se convierte en SesionActivaFailure', () async {
@@ -135,20 +164,6 @@ void main() {
 
       expect(falla, isA<InvalidResponseFailure>());
     });
-  });
-
-  test('reenviarCodigo: 429 conserva el tiempo de espera', () async {
-    final repo = repositorio(
-      (_) async => respuestaJson(
-        429,
-        {'codigo': 1, 'mensaje': 'Espera 40 segundos'},
-        headers: {'retry-after': ['40']},
-      ),
-    );
-
-    final falla = (await repo.reenviarCodigo('desafio-1')).failureOrNull;
-
-    expect(falla, isA<TooManyRequestsFailure>().having((f) => f.retryAfterSeconds, 'retry', 40));
   });
 
   test('cerrarSesion borra la sesion local aunque el servidor falle', () async {

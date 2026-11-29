@@ -122,7 +122,6 @@ void main() {
         VerificacionCubit(
           desafio: desafio,
           verificarCodigo: VerificarCodigo(repo),
-          reenviarCodigo: ReenviarCodigo(repo),
           tick: tick,
         );
 
@@ -159,31 +158,9 @@ void main() {
       await usado.close();
     });
 
-    test('no permite reenviar antes de tiempo; despues reinicia los contadores', () async {
-      final cubit = crear(
-        desafio: const DesafioVerificacion(
-          id: 'd',
-          correoEnmascarado: 'an***@gmail.com',
-          expiraEn: Duration(minutes: 5),
-          reenviarEn: Duration.zero,
-        ),
-      );
-
-      await cubit.reenviar();
-
-      expect(repo.reenvios, 1);
-      expect(cubit.state.segundosParaReenviar, 60);
-      expect(cubit.state.aviso, contains('an***@gmail.com'));
-
-      await cubit.reenviar();
-      expect(repo.reenvios, 1, reason: 'Hay que esperar 60 segundos');
-      await cubit.close();
-    });
-
     test('el reloj descuenta los segundos', () async {
       final cubit = crear(tick: const Duration(milliseconds: 10));
       await Future<void>.delayed(const Duration(milliseconds: 55));
-      expect(cubit.state.segundosParaReenviar, lessThan(60));
       expect(cubit.state.segundosParaExpirar, lessThan(300));
       await cubit.close();
     });

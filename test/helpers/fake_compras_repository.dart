@@ -3,7 +3,7 @@ import 'package:pagosapp/core/result/result.dart';
 import 'package:pagosapp/features/compras/domain/compra.dart';
 import 'package:pagosapp/features/historial/domain/operacion.dart';
 
-/// Simula al servidor: NIP correcto 2580, token 48213907 y GestoPago fuera de servicio
+/// Simula al servidor: NIP correcto 2580, codigo de Google Authenticator 123456 y GestoPago fuera de servicio
 /// (toda compra se rechaza sin cargo y devuelve su ticket).
 class FakeComprasRepository implements ComprasRepository {
   FakeComprasRepository({this.nip});
@@ -11,7 +11,8 @@ class FakeComprasRepository implements ComprasRepository {
   String? nip;
   int intentosFallidos = 0;
   final List<SolicitudCompra> autorizadas = [];
-  final List<(SolicitudCompra, TokenDinamico, String)> compras = [];
+  static const codigoCorrecto = '123456';
+  final List<(SolicitudCompra, String, String)> compras = [];
   Failure? fallaCompra;
 
   @override
@@ -32,33 +33,46 @@ class FakeComprasRepository implements ComprasRepository {
   }
 
   @override
-  Future<Result<TokenDinamico>> autorizar(SolicitudCompra compra, String nip) async {
+  Future<Result<AutorizacionCompra>> autorizar(SolicitudCompra compra, String nip) async {
     if (nip != this.nip) {
       intentosFallidos++;
       return ErrorResult(ValidationFailure('NIP incorrecto. Te quedan ${3 - intentosFallidos} intentos'));
     }
     autorizadas.add(compra);
-    return const Success(TokenDinamico(autorizacionId: 'aut-1', token: '48213907', vigencia: Duration(seconds: 60)));
+    return const Success(AutorizacionCompra(autorizacionId: 'aut-1', vigencia: Duration(minutes: 3)));
   }
 
   @override
-  Future<Result<Ticket>> comprar(SolicitudCompra compra, TokenDinamico token, {required String claveIdempotencia}) async {
-    compras.add((compra, token, claveIdempotencia));
+  Future<Result<Ticket>> comprar(
+    SolicitudCompra compra,
+    AutorizacionCompra autorizacion, {
+    required String codigoAutenticador,
+    required String claveIdempotencia,
+  }) async {
+    compras.add((compra, codigoAutenticador, claveIdempotencia));
     if (fallaCompra != null) return ErrorResult(fallaCompra!);
-    return Success(Ticket(
-      id: '9b0f2c1e-aaaa-bbbb-cccc-1234567890ab',
-      estado: EstadoOperacion.rechazada,
-      fecha: DateTime(2026, 11, 27, 12, 30),
-      monto: compra.monto,
-      motivo: 'El servicio de GestoPago no está disponible en este momento. No se realizó ningún cargo a tu cuenta',
-      codigoRespuesta: 'GP-NODIS',
-      producto: r'Telcel $100',
-      servicio: 'Telcel',
-      referencia: '******5678',
-      numeroCuenta: '******0009',
-      nombreCliente: 'Jose Balderas',
-      saldoDisponible: 500,
-      upc: '123456789012345',
-    ));
+    if (codigoAutenticador != codigoCorrecto) {
+      return const ErrorResult(
+        ValidationFailure('El codigo de Google Authenticator es incorrecto. Te quedan 2 intentos'),
+      );
+    }
+    return Success(
+      Ticket(
+        id: '9b0f2c1e-aaaa-bbbb-cccc-1234567890ab',
+        estado: EstadoOperacion.rechazada,
+        fecha: DateTime(2026, 11, 27, 12, 30),
+        monto: compra.monto,
+        motivo: 'El servicio de GestoPago no está disponible en este momento. No se realizó ningún cargo a tu cuenta',
+        codigoRespuesta: 'GP-NODIS',
+        producto: r'Telcel $100',
+        servicio: 'Telcel',
+        referencia: '******5678',
+        numeroCuenta: '******0009',
+        nombreCliente: 'Jose Balderas',
+        saldoDisponible: 500,
+        upc: '123456789012345',
+        leyendaProducto: 'Recarga valida por 30 dias. Consulta terminos en tu operador.',
+      ),
+    );
   }
 }

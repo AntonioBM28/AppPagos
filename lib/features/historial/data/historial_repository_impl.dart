@@ -67,6 +67,8 @@ class HistorialRepositoryImpl implements HistorialRepository {
         motivo: o['motivo'] as String?,
         codigoProveedor: o['codigoProveedor'] as String?,
         upc: o['upc'] as String?,
+        leyenda: o['leyenda'] as String?,
+        leyendaProducto: o['leyendaProducto'] as String?,
         clienteId: o['clienteId'] as int?,
         nombreCliente: o['nombreCliente'] as String?,
       );

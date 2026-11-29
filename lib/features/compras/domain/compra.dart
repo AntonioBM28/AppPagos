@@ -26,17 +26,16 @@ class SolicitudCompra extends Equatable {
   List<Object?> get props => [numeroCuenta, idServicio, idProducto, monto, destino, referencia];
 }
 
-/// Token dinamico de un solo uso que autoriza una compra concreta.
-class TokenDinamico extends Equatable {
-  const TokenDinamico({required this.autorizacionId, required this.token, required this.vigencia});
+/// La operacion se confirmo con el NIP: falta el codigo de Google Authenticator. Vence en pocos
+/// minutos y solo sirve para esta compra.
+class AutorizacionCompra extends Equatable {
+  const AutorizacionCompra({required this.autorizacionId, required this.vigencia});
 
   final String autorizacionId;
-  /// Uso interno: nunca se muestra en pantalla.
-  final String token;
   final Duration vigencia;
 
   @override
-  List<Object?> get props => [autorizacionId, token, vigencia];
+  List<Object?> get props => [autorizacionId, vigencia];
 }
 
 /// Comprobante de una operacion (aprobada, pendiente o rechazada).
@@ -60,6 +59,7 @@ class Ticket extends Equatable {
     this.folio,
     this.pin,
     this.leyenda,
+    this.leyendaProducto,
     this.upc,
   });
 
@@ -80,7 +80,11 @@ class Ticket extends Equatable {
   final String? numeroAutorizacion;
   final String? folio;
   final String? pin;
+  /// Leyenda que devuelve GestoPago al aprobar la operacion.
   final String? leyenda;
+
+  /// Leyenda del producto del catalogo al momento de comprar.
+  final String? leyendaProducto;
   final String? upc;
 
   /// Folio corto para mostrar y dictar (primeros 8 caracteres del id).
@@ -91,6 +95,12 @@ class Ticket extends Equatable {
 
   /// En una operacion rechazada no se cobra; en una pendiente el monto queda retenido.
   double get cargoAplicado => estado == EstadoOperacion.rechazada ? 0 : monto;
+
+  /// Leyendas a mostrar en el ticket: la del producto y, si GestoPago la envio, la de la operacion.
+  List<String> get leyendas => <String>{
+        for (final l in [leyendaProducto, leyenda])
+          if (l != null && l.trim().isNotEmpty) l.trim(),
+      }.toList();
 
   /// Ticket a partir de una operacion del historial.
   factory Ticket.deOperacion(Operacion o) => Ticket(
@@ -110,6 +120,8 @@ class Ticket extends Equatable {
         numeroAutorizacion: o.numeroAutorizacion,
         folio: o.folio,
         upc: o.upc,
+        leyenda: o.leyenda,
+        leyendaProducto: o.leyendaProducto,
       );
 
   static String enmascararCuenta(String cuenta) =>
@@ -127,10 +139,15 @@ abstract interface class ComprasRepository {
 
   Future<Result<void>> cambiarNip({required String actual, required String nuevo, required String confirmacion});
 
-  /// Paso 1: valida la compra y el NIP; devuelve el token dinamico.
-  Future<Result<TokenDinamico>> autorizar(SolicitudCompra compra, String nip);
+  /// Paso 1: valida la compra y el NIP; devuelve la autorizacion.
+  Future<Result<AutorizacionCompra>> autorizar(SolicitudCompra compra, String nip);
 
-  /// Paso 2: ejecuta la compra con el token. Una operacion rechazada tambien es un resultado
-  /// (con su ticket), no un error.
-  Future<Result<Ticket>> comprar(SolicitudCompra compra, TokenDinamico token, {required String claveIdempotencia});
+  /// Paso 2: ejecuta la compra con el codigo de Google Authenticator. Una operacion rechazada
+  /// tambien es un resultado (con su ticket), no un error.
+  Future<Result<Ticket>> comprar(
+    SolicitudCompra compra,
+    AutorizacionCompra autorizacion, {
+    required String codigoAutenticador,
+    required String claveIdempotencia,
+  });
 }

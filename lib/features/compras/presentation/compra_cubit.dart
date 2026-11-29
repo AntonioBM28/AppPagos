@@ -18,8 +18,8 @@ enum PasoCompra {
   /// Confirma la operacion con su NIP.
   nip,
 
-  /// Muestra el token dinamico y espera la autorizacion.
-  token,
+  /// Pide el codigo de Google Authenticator para autorizar el pago.
+  codigo,
 
   procesando,
 
@@ -35,7 +35,7 @@ class CompraState extends Equatable {
     this.ocupado = false,
     this.nipConfigurado = false,
     this.solicitud,
-    this.token,
+    this.autorizacion,
     this.emitidoEn,
     this.ticket,
     this.error,
@@ -48,7 +48,7 @@ class CompraState extends Equatable {
   final bool ocupado;
   final bool nipConfigurado;
   final SolicitudCompra? solicitud;
-  final TokenDinamico? token;
+  final AutorizacionCompra? autorizacion;
   final DateTime? emitidoEn;
   final Ticket? ticket;
   final String? error;
@@ -63,7 +63,7 @@ class CompraState extends Equatable {
     bool? ocupado,
     bool? nipConfigurado,
     SolicitudCompra? solicitud,
-    TokenDinamico? token,
+    AutorizacionCompra? autorizacion,
     DateTime? emitidoEn,
     Ticket? ticket,
     String? error,
@@ -76,7 +76,7 @@ class CompraState extends Equatable {
         ocupado: ocupado ?? this.ocupado,
         nipConfigurado: nipConfigurado ?? this.nipConfigurado,
         solicitud: solicitud ?? this.solicitud,
-        token: token ?? this.token,
+        autorizacion: autorizacion ?? this.autorizacion,
         emitidoEn: emitidoEn ?? this.emitidoEn,
         ticket: ticket ?? this.ticket,
         error: error,
@@ -85,10 +85,10 @@ class CompraState extends Equatable {
 
   @override
   List<Object?> get props =>
-      [paso, cuentas, cargando, ocupado, nipConfigurado, solicitud, token, emitidoEn, ticket, error, aviso];
+      [paso, cuentas, cargando, ocupado, nipConfigurado, solicitud, autorizacion, emitidoEn, ticket, error, aviso];
 }
 
-/// Flujo de compra: captura → (crear NIP) → NIP → token dinamico → ticket.
+/// Flujo de compra: captura → (crear NIP) → NIP → codigo de Google Authenticator → ticket.
 class CompraCubit extends Cubit<CompraState> {
   CompraCubit({
     required this._repositorio,
@@ -137,7 +137,7 @@ class CompraCubit extends Cubit<CompraState> {
     );
   }
 
-  /// Valida el NIP en el servidor y recibe el token dinamico.
+  /// Valida el NIP en el servidor; despues se pide el codigo de Google Authenticator.
   Future<void> confirmarNip(String nip) async {
     final solicitud = state.solicitud;
     if (state.ocupado || solicitud == null) return;
@@ -145,40 +145,52 @@ class CompraCubit extends Cubit<CompraState> {
     final resultado = await _repositorio.autorizar(solicitud, nip);
     if (isClosed) return;
     resultado.fold(
-      (token) => emit(state.copyWith(ocupado: false, token: token, emitidoEn: _reloj(), paso: PasoCompra.token)),
+      (autorizacion) => emit(state.copyWith(
+        ocupado: false,
+        autorizacion: autorizacion,
+        emitidoEn: _reloj(),
+        paso: PasoCompra.codigo,
+      )),
       (falla) => emit(state.copyWith(ocupado: false, error: falla.message)),
     );
   }
 
-  /// El token vencio sin usarse: hay que volver a confirmar con el NIP.
-  void tokenExpirado() {
-    if (state.paso != PasoCompra.token) return;
-    emit(state.copyWith(paso: PasoCompra.nip, error: 'Tu token dinámico expiró. Ingresa tu NIP para generar otro'));
+  /// Se acabo el tiempo para escribir el codigo: hay que volver a confirmar con el NIP.
+  void autorizacionExpirada() {
+    if (state.paso != PasoCompra.codigo) return;
+    emit(state.copyWith(paso: PasoCompra.nip, error: 'Se terminó el tiempo para confirmar. Ingresa tu NIP de nuevo'));
   }
 
-  /// Ejecuta la compra con el token. El resultado (aprobada, pendiente o rechazada) es un ticket.
-  Future<void> autorizarPago() async {
+  /// Ejecuta la compra con el codigo de Google Authenticator. El resultado (aprobada, pendiente o
+  /// rechazada) es un ticket.
+  Future<void> autorizarPago(String codigoAutenticador) async {
     final solicitud = state.solicitud;
-    final token = state.token;
-    if (state.ocupado || solicitud == null || token == null) return;
+    final autorizacion = state.autorizacion;
+    if (state.ocupado || solicitud == null || autorizacion == null) return;
     // La misma clave en los reintentos evita cobrar dos veces si se pierde la respuesta
     _claveIdempotencia ??= const Uuid().v4();
     emit(state.copyWith(ocupado: true, paso: PasoCompra.procesando));
-    final resultado = await _repositorio.comprar(solicitud, token, claveIdempotencia: _claveIdempotencia!);
+    final resultado = await _repositorio.comprar(
+      solicitud,
+      autorizacion,
+      codigoAutenticador: codigoAutenticador,
+      claveIdempotencia: _claveIdempotencia!,
+    );
     if (isClosed) return;
     switch (resultado) {
       case Success(data: final ticket):
         emit(state.copyWith(ocupado: false, ticket: ticket, paso: PasoCompra.ticket));
       case ErrorResult(failure: GoneFailure(:final message) || ConflictFailure(:final message)):
-        // Token vencido, usado o de otra operacion: se confirma de nuevo con el NIP
+        // Autorizacion vencida, usada, sin intentos o de otra operacion: se confirma de nuevo con el NIP
         _claveIdempotencia = null;
         emit(state.copyWith(ocupado: false, paso: PasoCompra.nip, error: message));
       case ErrorResult(:final failure):
-        emit(state.copyWith(ocupado: false, paso: PasoCompra.token, error: failure.message));
+        // Codigo incorrecto: se puede volver a intentar con el siguiente codigo
+        emit(state.copyWith(ocupado: false, paso: PasoCompra.codigo, error: failure.message));
     }
   }
 
-  /// Regresa a la captura para corregir datos (descarta el token).
+  /// Regresa a la captura para corregir datos (descarta la autorizacion).
   void corregirDatos() => emit(CompraState(
         cuentas: state.cuentas,
         cargando: false,

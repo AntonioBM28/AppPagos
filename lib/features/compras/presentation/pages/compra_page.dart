@@ -17,11 +17,11 @@ import '../compra_cubit.dart';
 import '../widgets/crear_nip_view.dart';
 import '../widgets/teclado_nip.dart';
 import '../widgets/ticket_view.dart';
-import '../widgets/token_dinamico_view.dart';
+import '../widgets/codigo_autenticador_view.dart';
 
 final _moneda = NumberFormat.currency(locale: 'es_MX', symbol: r'$');
 
-/// Compra de un producto como una transaccion bancaria: datos → NIP → token dinamico → ticket.
+/// Compra de un producto como una transaccion bancaria: datos → NIP → Google Authenticator → ticket.
 class CompraPage extends StatefulWidget {
   const CompraPage({required this.producto, required this.onTerminar, this.onVerCompras, super.key});
 
@@ -44,7 +44,7 @@ class _CompraPageState extends State<CompraPage> {
         PasoCompra.captura => widget.producto.precioFijo ? 'Comprar' : 'Pagar servicio',
         PasoCompra.crearNip => 'Crea tu NIP',
         PasoCompra.nip => 'Confirma con tu NIP',
-        PasoCompra.token => 'Autoriza la operación',
+        PasoCompra.codigo => 'Autoriza la operación',
         PasoCompra.procesando => 'Procesando',
         PasoCompra.ticket => 'Comprobante',
       };
@@ -114,15 +114,15 @@ class _CompraPageState extends State<CompraPage> {
             TextButton(onPressed: cubit.corregirDatos, child: const Text('Corregir datos')),
           ],
         );
-      case PasoCompra.token:
-        return TokenDinamicoView(
-          token: estado.token!,
+      case PasoCompra.codigo:
+        return CodigoAutenticadorView(
+          autorizacion: estado.autorizacion!,
           emitidoEn: estado.emitidoEn!,
           resumen: resumen ?? const SizedBox.shrink(),
           error: estado.error,
           ocupado: estado.ocupado,
           alAutorizar: cubit.autorizarPago,
-          alExpirar: cubit.tokenExpirado,
+          alExpirar: cubit.autorizacionExpirada,
         );
       case PasoCompra.procesando:
         return const LoadingView(mensaje: 'Procesando tu operación con GestoPago');

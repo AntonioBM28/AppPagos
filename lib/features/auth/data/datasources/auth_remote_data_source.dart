@@ -44,10 +44,6 @@ class AuthRemoteDataSource {
     return respuesta.data;
   }
 
-  Future<Map<String, dynamic>> reenviarCodigo(String desafioId) async {
-    final respuesta = await _api.post(ApiEndpoints.reenviarCodigo, body: {'desafioId': desafioId});
-    return respuesta.data;
-  }
 
   Future<void> cerrarSesion() => _api.post(ApiEndpoints.logout);
 }
