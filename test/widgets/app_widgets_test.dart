@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:pagosapp/core/security/session_data.dart';
 import 'package:pagosapp/core/security/session_manager.dart';
 import 'package:pagosapp/core/theme/app_theme.dart';
@@ -93,7 +94,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Verifica que eres tú'), findsOneWidget);
-      expect(find.textContaining('an***@gmail.com'), findsOneWidget);
+      expect(find.textContaining('Google Authenticator'), findsWidgets);
+      expect(find.text('Reenviar código'), findsNothing);
 
       await tester.enterText(find.byType(TextFormField), '000000');
       await tester.tap(find.text('Verificar'));
@@ -105,6 +107,31 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(NavigationBar), findsOneWidget);
+      expect(sesion.estaAutenticada, isTrue);
+      sesion.dispose();
+    });
+
+    testWidgets('primera vez: muestra el QR para vincular Google Authenticator y entra con el codigo', (tester) async {
+      final sesion = await abrirApp(tester);
+      repo.alIniciar = (_) => const Success(desafioConVinculacion);
+
+      await tester.enterText(find.byType(TextFormField).at(0), 'antonio@gmail.com');
+      await tester.enterText(find.byType(TextFormField).at(1), 'Linux123!');
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Vincula Google Authenticator'), findsOneWidget);
+      expect(find.byType(QrImageView), findsOneWidget);
+      expect(find.text('JBSW Y3DP EHPK 3PXP'), findsOneWidget);
+      expect(find.text('Abrir en Google Authenticator'), findsOneWidget);
+
+      final codigo = find.widgetWithText(TextFormField, 'Código de Google Authenticator');
+      await tester.ensureVisible(codigo);
+      await tester.enterText(codigo, '123456');
+      await tester.ensureVisible(find.text('Vincular y entrar'));
+      await tester.tap(find.text('Vincular y entrar'));
+      await tester.pumpAndSettle();
+
       expect(sesion.estaAutenticada, isTrue);
       sesion.dispose();
     });

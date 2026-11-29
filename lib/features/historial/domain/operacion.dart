@@ -38,6 +38,8 @@ class Operacion extends Equatable {
     this.motivo,
     this.codigoProveedor,
     this.upc,
+    this.leyenda,
+    this.leyendaProducto,
     this.clienteId,
     this.nombreCliente,
   });
@@ -59,6 +61,8 @@ class Operacion extends Equatable {
   final String? motivo;
   final String? codigoProveedor;
   final String? upc;
+  final String? leyenda;
+  final String? leyendaProducto;
   final int? clienteId;
 
   /// Solo viene en la consulta del ejecutivo.

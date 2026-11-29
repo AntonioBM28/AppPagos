@@ -29,22 +29,63 @@ enum EstadoCivil {
       EstadoCivil.values.where((e) => e.codigo == codigo).firstOrNull;
 }
 
-/// Catalogo de ocupaciones (mismo que el backend).
+/// Catalogo de ocupaciones especificas (mismo que el backend, migracion V15). El orden
+/// es el que se muestra en el formulario: agrupadas por area y al final las situaciones.
 enum Ocupacion {
-  empleadoSectorPrivado('EMPLEADO_SECTOR_PRIVADO', 'Empleado(a) del sector privado'),
-  servidorPublico('SERVIDOR_PUBLICO', 'Servidor(a) público(a)'),
-  profesionistaIndependiente('PROFESIONISTA_INDEPENDIENTE', 'Profesionista independiente'),
+  // Ingenierias y tecnologia
+  ingenieroSistemas('INGENIERO_SISTEMAS', 'Ingeniero(a) en sistemas computacionales'),
+  ingenieroSoftware('INGENIERO_SOFTWARE', 'Ingeniero(a) de software'),
+  ingenieroElectrico('INGENIERO_ELECTRICO', 'Ingeniero(a) eléctrico(a)'),
+  ingenieroElectronico('INGENIERO_ELECTRONICO', 'Ingeniero(a) en electrónica'),
+  ingenieroMecanico('INGENIERO_MECANICO', 'Ingeniero(a) mecánico(a)'),
+  ingenieroMecatronico('INGENIERO_MECATRONICO', 'Ingeniero(a) en mecatrónica'),
+  ingenieroIndustrial('INGENIERO_INDUSTRIAL', 'Ingeniero(a) industrial'),
+  ingenieroCivil('INGENIERO_CIVIL', 'Ingeniero(a) civil'),
+  ingenieroQuimico('INGENIERO_QUIMICO', 'Ingeniero(a) químico(a)'),
+  ingenieroAgronomo('INGENIERO_AGRONOMO', 'Ingeniero(a) agrónomo(a)'),
+  programador('PROGRAMADOR', 'Programador(a) / desarrollador(a)'),
+  tecnicoSoporte('TECNICO_SOPORTE', 'Técnico(a) en soporte de TI'),
+  arquitecto('ARQUITECTO', 'Arquitecto(a)'),
+  // Negocios y finanzas
+  contador('CONTADOR', 'Contador(a) público(a)'),
+  administrador('ADMINISTRADOR', 'Licenciado(a) en administración'),
+  economista('ECONOMISTA', 'Economista'),
+  actuario('ACTUARIO', 'Actuario(a)'),
+  mercadologo('MERCADOLOGO', 'Mercadólogo(a)'),
   empresario('EMPRESARIO', 'Empresario(a)'),
   comerciante('COMERCIANTE', 'Comerciante'),
-  trabajadorPorCuentaPropia('TRABAJADOR_POR_CUENTA_PROPIA', 'Trabajador(a) por cuenta propia'),
-  oficioTecnico('OFICIO_TECNICO', 'Oficio o técnico(a)'),
-  docente('DOCENTE', 'Docente'),
-  profesionalDeLaSalud('PROFESIONAL_DE_LA_SALUD', 'Profesional de la salud'),
-  fuerzasArmadasSeguridad('FUERZAS_ARMADAS_SEGURIDAD', 'Fuerzas armadas o seguridad'),
-  agropecuario('AGROPECUARIO', 'Agricultura, ganadería o pesca'),
+  vendedor('VENDEDOR', 'Vendedor(a)'),
+  // Salud
+  medico('MEDICO', 'Médico(a)'),
+  enfermero('ENFERMERO', 'Enfermero(a)'),
+  dentista('DENTISTA', 'Cirujano(a) dentista'),
+  psicologo('PSICOLOGO', 'Psicólogo(a)'),
+  nutriologo('NUTRIOLOGO', 'Nutriólogo(a)'),
+  quimicoFarmaceutico('QUIMICO_FARMACEUTICO', 'Químico(a) farmacéutico(a)'),
+  veterinario('VETERINARIO', 'Médico(a) veterinario(a)'),
+  // Derecho, educacion y comunicacion
+  abogado('ABOGADO', 'Abogado(a)'),
+  docente('DOCENTE', 'Profesor(a) / docente'),
+  disenadorGrafico('DISENADOR_GRAFICO', 'Diseñador(a) gráfico(a)'),
+  comunicologo('COMUNICOLOGO', 'Comunicólogo(a) / periodista'),
+  // Oficios y servicios
+  electricista('ELECTRICISTA', 'Electricista'),
+  mecanicoAutomotriz('MECANICO_AUTOMOTRIZ', 'Mecánico(a) automotriz'),
+  plomero('PLOMERO', 'Plomero(a)'),
+  carpintero('CARPINTERO', 'Carpintero(a)'),
+  albanil('ALBANIL', 'Albañil'),
+  chofer('CHOFER', 'Chofer / transportista'),
+  chef('CHEF', 'Chef / cocinero(a)'),
+  estilista('ESTILISTA', 'Estilista'),
+  agricultor('AGRICULTOR', 'Agricultor(a) / ganadero(a)'),
+  // Sector publico y seguridad
+  servidorPublico('SERVIDOR_PUBLICO', 'Servidor(a) público(a)'),
+  militar('MILITAR', 'Militar / marino(a)'),
+  policia('POLICIA', 'Policía / seguridad'),
+  // Otras situaciones
   estudiante('ESTUDIANTE', 'Estudiante'),
   hogar('HOGAR', 'Dedicado(a) al hogar'),
-  jubiladoPensionado('JUBILADO_PENSIONADO', 'Jubilado(a) o pensionado(a)'),
+  jubiladoPensionado('JUBILADO_PENSIONADO', 'Jubilado(a) / pensionado(a)'),
   desempleado('DESEMPLEADO', 'Sin empleo'),
   otra('OTRA', 'Otra');
 

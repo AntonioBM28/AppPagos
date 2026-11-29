@@ -1,4 +1,5 @@
 import 'entities/cliente.dart';
+import 'entities/entidad_nacimiento.dart';
 
 /// Validaciones de los datos del cliente. Repiten las reglas del backend (para avisar
 /// al momento, antes de enviar) y agregan cruces que solo tienen sentido en el
@@ -38,7 +39,7 @@ abstract final class ValidacionesCliente {
   }
 
   static String? _formatoNombre(String texto, String campo) {
-    if (texto.length < 2 || texto.length > 50) return '$campo debe tener entre 2 y 50 letras';
+    if (texto.length < 2 || texto.length > maximoNombre) return '$campo debe tener entre 2 y $maximoNombre letras';
     if (!_nombre.hasMatch(texto)) return '$campo solo admite letras y un espacio entre palabras';
     return null;
   }
@@ -65,8 +66,13 @@ abstract final class ValidacionesCliente {
     return edad;
   }
 
-  /// CURP con formato oficial. Si ya se capturaron fecha y sexo, deben coincidir.
-  static String? curp(String? valor, {DateTime? fechaNacimiento, Sexo? sexo}) {
+  /// Limites de captura (los mismos que valida el servidor).
+  static const maximoNombre = 50;
+  static const maximoCorreo = 100;
+
+  /// CURP con formato oficial. Si ya se capturaron fecha, sexo y entidad de nacimiento,
+  /// deben coincidir.
+  static String? curp(String? valor, {DateTime? fechaNacimiento, Sexo? sexo, EntidadNacimiento? entidad}) {
     final texto = _limpiar(valor).toUpperCase();
     if (texto.isEmpty) return 'La CURP es obligatoria';
     if (texto.length != 18) return 'La CURP debe tener 18 caracteres';
@@ -76,6 +82,9 @@ abstract final class ValidacionesCliente {
     }
     if (sexo != null && texto[10] != sexo.codigo) {
       return 'El sexo de la CURP no coincide con el sexo seleccionado';
+    }
+    if (entidad != null && texto.substring(11, 13) != entidad.codigo) {
+      return 'El estado de la CURP no coincide con el estado de nacimiento';
     }
     return null;
   }
@@ -108,7 +117,7 @@ abstract final class ValidacionesCliente {
   static String? correo(String? valor) {
     final texto = _limpiar(valor).toLowerCase();
     if (texto.isEmpty) return 'El correo electrónico es obligatorio';
-    if (texto.length > 100) return 'El correo admite máximo 100 caracteres';
+    if (texto.length > maximoCorreo) return 'El correo admite máximo $maximoCorreo caracteres';
     if (!_correo.hasMatch(texto)) return 'Escribe un correo válido, por ejemplo nombre@correo.com';
     return null;
   }

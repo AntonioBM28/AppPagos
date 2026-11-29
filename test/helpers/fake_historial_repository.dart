@@ -46,22 +46,24 @@ class FakeHistorialRepository implements HistorialRepository {
         .where((o) => !comoCliente || o.clienteId == 7)
         .where((o) => filtro.estado == null || o.estado == filtro.estado)
         .where((o) => nombre == null || nombre.isEmpty || (o.nombreCliente ?? '').toLowerCase().contains(nombre))
-        .map((o) => comoCliente
-            ? Operacion(
-                id: o.id,
-                fecha: o.fecha,
-                estado: o.estado,
-                monto: o.monto,
-                producto: o.producto,
-                servicio: o.servicio,
-                imagenUrl: o.imagenUrl,
-                referencia: o.referencia,
-                numeroCuenta: o.numeroCuenta,
-                numeroAutorizacion: o.numeroAutorizacion,
-                detalle: o.detalle,
-                clienteId: o.clienteId,
-              )
-            : o)
+        .map(
+          (o) => comoCliente
+              ? Operacion(
+                  id: o.id,
+                  fecha: o.fecha,
+                  estado: o.estado,
+                  monto: o.monto,
+                  producto: o.producto,
+                  servicio: o.servicio,
+                  imagenUrl: o.imagenUrl,
+                  referencia: o.referencia,
+                  numeroCuenta: o.numeroCuenta,
+                  numeroAutorizacion: o.numeroAutorizacion,
+                  detalle: o.detalle,
+                  clienteId: o.clienteId,
+                )
+              : o,
+        )
         .toList();
     return Success(PaginaOperaciones(operaciones: lista, pagina: 0, totalPaginas: 1, totalElementos: lista.length));
   }

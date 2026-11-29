@@ -26,12 +26,11 @@ class ComprasRepositoryImpl implements ComprasRepository {
       );
 
   @override
-  Future<Result<TokenDinamico>> autorizar(SolicitudCompra compra, String nip) => _ejecutar(() async {
+  Future<Result<AutorizacionCompra>> autorizar(SolicitudCompra compra, String nip) => _ejecutar(() async {
         final data = (await _api.post(ApiEndpoints.autorizacionCompra, body: {...cuerpo(compra), 'nip': nip})).data;
         try {
-          return TokenDinamico(
+          return AutorizacionCompra(
             autorizacionId: data['autorizacionId'] as String,
-            token: data['tokenDinamico'] as String,
             vigencia: Duration(seconds: (data['vigenciaSegundos'] as num).toInt()),
           );
         } on Object {
@@ -40,12 +39,21 @@ class ComprasRepositoryImpl implements ComprasRepository {
       });
 
   @override
-  Future<Result<Ticket>> comprar(SolicitudCompra compra, TokenDinamico token, {required String claveIdempotencia}) =>
+  Future<Result<Ticket>> comprar(
+    SolicitudCompra compra,
+    AutorizacionCompra autorizacion, {
+    required String codigoAutenticador,
+    required String claveIdempotencia,
+  }) =>
       _ejecutar(() async {
         final respuesta = await _api.post(
           ApiEndpoints.transacciones,
           headers: {'Idempotency-Key': claveIdempotencia},
-          body: {...cuerpo(compra), 'autorizacionId': token.autorizacionId, 'tokenDinamico': token.token},
+          body: {
+            ...cuerpo(compra),
+            'autorizacionId': autorizacion.autorizacionId,
+            'codigoAutenticador': codigoAutenticador,
+          },
           aceptarRechazo: true,
         );
         return ticket(respuesta.data);
@@ -81,6 +89,7 @@ class ComprasRepositoryImpl implements ComprasRepository {
         folio: t['folio'] as String?,
         pin: t['pin'] as String?,
         leyenda: t['leyenda'] as String?,
+        leyendaProducto: t['leyendaProducto'] as String?,
         upc: t['upc'] as String?,
       );
     } on Object {

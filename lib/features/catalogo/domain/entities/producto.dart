@@ -38,6 +38,22 @@ class Producto extends Equatable {
       [idProducto, idServicio, idCatTipoServicio, nombre, servicio, precio, tipoReferencia, leyenda, imagenUrl];
 }
 
+/// Producto de la seccion "Los más solicitados" del inicio.
+class ProductoPopular extends Equatable {
+  const ProductoPopular({required this.producto, required this.solicitudes});
+
+  final Producto producto;
+
+  /// Solicitudes de compra de todos los clientes en los ultimos 90 dias. 0 indica un
+  /// producto destacado del catalogo (todavia no hay suficientes compras).
+  final int solicitudes;
+
+  bool get destacado => solicitudes == 0;
+
+  @override
+  List<Object?> get props => [producto, solicitudes];
+}
+
 /// Servicio (proveedor) disponible en el catalogo, para el filtro por servicio.
 class ServicioCatalogo extends Equatable {
   const ServicioCatalogo({required this.idServicio, required this.servicio, this.imagenUrl});

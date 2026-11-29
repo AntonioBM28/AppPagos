@@ -151,7 +151,7 @@ class TicketView extends StatelessWidget {
                       ('Fecha', _capitalizar(_fecha.format(t.fecha))),
                       ('Hora', _hora.format(t.fecha)),
                       ('Folio de operación', t.folioOperacion),
-                      if (t.upc != null) ('Referencia GestoPago', t.upc!),
+                      if (t.upc != null) ('Referencia de operación', t.upc!),
                       ('Estado', t.estado.etiqueta),
                       if (t.codigoRespuesta != null) ('Código de respuesta', t.codigoRespuesta!),
                       ('Autorización', t.numeroAutorizacion ?? '—'),
@@ -167,9 +167,12 @@ class TicketView extends StatelessWidget {
                       ('Cargo aplicado', _moneda.format(t.cargoAplicado)),
                       if (t.saldoDisponible != null) ('Saldo disponible', _moneda.format(t.saldoDisponible)),
                     ]),
-                    if (t.leyenda != null && t.leyenda!.trim().isNotEmpty) ...[
+                    for (final leyenda in t.leyendas) ...[
                       const _Separador(),
-                      Text(t.leyenda!.trim(), style: tema.textTheme.bodySmall),
+                      Text('LEYENDA',
+                          style: tema.textTheme.labelSmall?.copyWith(letterSpacing: 1.2, color: colores.primary)),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(leyenda, style: tema.textTheme.bodySmall),
                     ],
                     const _Separador(),
                     ExcludeSemantics(child: SizedBox(height: 44, child: CustomPaint(painter: _CodigoBarras(t.id, colores.onSurface)))),

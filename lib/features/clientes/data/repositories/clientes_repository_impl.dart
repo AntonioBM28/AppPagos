@@ -63,6 +63,14 @@ class ClientesRepositoryImpl implements ClientesRepository {
   }
 
   @override
+  Future<Result<bool>> correoDisponible(String correo) => _ejecutar(() async {
+        final respuesta = await _api.post(ApiEndpoints.clientesCorreoDisponible, body: {'correo': correo});
+        final disponible = respuesta.data['disponible'];
+        if (disponible is! bool) throw const InvalidResponseException();
+        return disponible;
+      });
+
+  @override
   Future<Result<AbonoSaldo>> abonarSaldo(String numeroCuenta, {required double monto, String? concepto}) =>
       _ejecutar(
         () async => ClienteModel.abono(

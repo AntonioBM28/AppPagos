@@ -57,3 +57,11 @@ class ConsultarCodigoPostal {
 
   Future<Result<InfoCodigoPostal>> call(String codigoPostal) => _repositorio.consultarCodigoPostal(codigoPostal);
 }
+
+/// Revisa al momento si el correo que se escribe en el registro ya existe.
+class ConsultarCorreoDisponible {
+  const ConsultarCorreoDisponible(this._repositorio);
+  final ClientesRepository _repositorio;
+
+  Future<Result<bool>> call(String correo) => _repositorio.correoDisponible(correo);
+}

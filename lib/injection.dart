@@ -34,6 +34,7 @@ import 'features/compras/presentation/pages/nip_page.dart';
 import 'features/historial/data/historial_repository_impl.dart';
 import 'features/historial/domain/operacion.dart';
 import 'features/historial/presentation/historial_cubit.dart';
+import 'features/inicio/presentation/inicio_cubit.dart';
 import 'features/clientes/domain/repositories/clientes_repository.dart';
 import 'features/clientes/domain/usecases/clientes_usecases.dart';
 import 'features/clientes/presentation/cubit/clientes_cubits.dart';
@@ -51,12 +52,8 @@ void configurarDependencias({bool isWeb = kIsWeb}) {
         printer: PrettyPrinter(methodCount: 0, noBoxingByDefault: true),
       ),
     )
-    ..registerLazySingleton<SessionStore>(
-      () => isWeb ? WebSessionStore() : MobileSessionStore(),
-    )
-    ..registerLazySingleton<DeviceIdProvider>(
-      () => DeviceIdProvider(isWeb: isWeb),
-    )
+    ..registerLazySingleton<SessionStore>(() => isWeb ? WebSessionStore() : MobileSessionStore())
+    ..registerLazySingleton<DeviceIdProvider>(() => DeviceIdProvider(isWeb: isWeb))
     ..registerLazySingleton<SessionManager>(
       () => SessionManager(
         store: getIt<SessionStore>(),
@@ -75,11 +72,7 @@ void configurarDependencias({bool isWeb = kIsWeb}) {
     ..registerLazySingleton<ApiClient>(() => ApiClient(getIt<Dio>()))
     // ------------------------------------------------------------ Autenticacion
     ..registerLazySingleton<AuthRemoteDataSource>(
-      () => AuthRemoteDataSource(
-        api: getIt<ApiClient>(),
-        dispositivo: getIt<DeviceIdProvider>(),
-        isWeb: isWeb,
-      ),
+      () => AuthRemoteDataSource(api: getIt<ApiClient>(), dispositivo: getIt<DeviceIdProvider>(), isWeb: isWeb),
     )
     ..registerLazySingleton<AuthRepository>(
       () => AuthRepositoryImpl(remoto: getIt<AuthRemoteDataSource>(), sesion: getIt<SessionManager>()),
@@ -87,11 +80,7 @@ void configurarDependencias({bool isWeb = kIsWeb}) {
     ..registerFactory(() => LoginCubit(IniciarSesion(getIt<AuthRepository>())))
     ..registerFactory(() => CerrarSesionCubit(CerrarSesion(getIt<AuthRepository>())))
     ..registerFactoryParam<VerificacionCubit, DesafioVerificacion, void>(
-      (desafio, _) => VerificacionCubit(
-        desafio: desafio,
-        verificarCodigo: VerificarCodigo(getIt<AuthRepository>()),
-        reenviarCodigo: ReenviarCodigo(getIt<AuthRepository>()),
-      ),
+      (desafio, _) => VerificacionCubit(desafio: desafio, verificarCodigo: VerificarCodigo(getIt<AuthRepository>())),
     )
     // ------------------------------------------------------------ Clientes
     ..registerLazySingleton<ClientesRepository>(() => ClientesRepositoryImpl(getIt<ApiClient>()))
@@ -131,10 +120,17 @@ void configurarDependencias({bool isWeb = kIsWeb}) {
           clienteDetalle: (id) => getIt<ClienteDetalleCubit>(param1: id),
           editarCliente: () => getIt<EditarClienteCubit>(),
           consultarCodigoPostal: ConsultarCodigoPostal(getIt<ClientesRepository>()).call,
+          consultarCorreoDisponible: ConsultarCorreoDisponible(getIt<ClientesRepository>()).call,
           catalogo: () => getIt<CatalogoCubit>(),
           historial: () => getIt<HistorialCubit>(),
           compra: () => getIt<CompraCubit>(),
           nip: () => getIt<NipCubit>(),
+          inicio: (clienteId) => InicioCubit(
+            clienteId: clienteId,
+            obtenerCliente: ObtenerCliente(getIt<ClientesRepository>()),
+            consultarPopulares: ConsultarPopulares(getIt<CatalogoRepository>()),
+            consultarHistorial: ConsultarHistorial(getIt<HistorialRepository>()),
+          ),
         ),
       ),
     );

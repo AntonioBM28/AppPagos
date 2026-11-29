@@ -1,27 +1,31 @@
 import 'package:equatable/equatable.dart';
 
-/// Resultado del primer paso del login: la contrasena fue correcta y se envio un
-/// codigo al correo. Todavia no hay sesion.
+/// Resultado del primer paso del login: la contrasena fue correcta. Falta el codigo de
+/// Google Authenticator; todavia no hay sesion.
 class DesafioVerificacion extends Equatable {
   const DesafioVerificacion({
     required this.id,
-    required this.correoEnmascarado,
     required this.expiraEn,
-    required this.reenviarEn,
+    this.requiereVinculacion = false,
+    this.otpauthUri,
+    this.claveManual,
   });
 
   /// Identificador que se envia junto con el codigo. No permite entrar por si solo.
   final String id;
 
-  /// Correo al que se envio el codigo, parcialmente oculto (an***@gmail.com).
-  final String correoEnmascarado;
-
-  /// Tiempo de vida del codigo.
+  /// Tiempo para escribir el codigo.
   final Duration expiraEn;
 
-  /// Tiempo que falta para poder pedir otro codigo.
-  final Duration reenviarEn;
+  /// Primera vez: el usuario debe vincular Google Authenticator (escanear el QR).
+  final bool requiereVinculacion;
+
+  /// Contenido del codigo QR (otpauth://totp/...). Solo al vincular.
+  final String? otpauthUri;
+
+  /// Clave para capturarla a mano en Google Authenticator. Solo al vincular.
+  final String? claveManual;
 
   @override
-  List<Object?> get props => [id, correoEnmascarado, expiraEn, reenviarEn];
+  List<Object?> get props => [id, expiraEn, requiereVinculacion, otpauthUri, claveManual];
 }

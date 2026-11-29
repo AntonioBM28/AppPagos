@@ -1,3 +1,4 @@
+import 'package:pagosapp/core/error/failures.dart';
 import 'package:pagosapp/core/result/result.dart';
 import 'package:pagosapp/features/catalogo/domain/catalogo_repository.dart';
 import 'package:pagosapp/features/catalogo/domain/entities/producto.dart';
@@ -40,16 +41,31 @@ class FakeCatalogoRepository implements CatalogoRepository {
         .where((p) => texto == null || '${p.nombre} ${p.servicio}'.toLowerCase().contains(texto))
         .where((p) => filtro.idServicio == null || p.idServicio == filtro.idServicio)
         .toList();
-    return Success(PaginaProductos(
-      productos: productos,
-      pagina: 0,
-      totalPaginas: 1,
-      totalElementos: productos.length,
-      servicios: const [
-        ServicioCatalogo(idServicio: 56, servicio: 'AGUAKAN (Cancun)'),
-        ServicioCatalogo(idServicio: 79, servicio: 'Telcel'),
-      ],
-      tiposServicio: const [1, 15],
-    ));
+    return Success(
+      PaginaProductos(
+        productos: productos,
+        pagina: 0,
+        totalPaginas: 1,
+        totalElementos: productos.length,
+        servicios: const [
+          ServicioCatalogo(idServicio: 56, servicio: 'AGUAKAN (Cancun)'),
+          ServicioCatalogo(idServicio: 79, servicio: 'Telcel'),
+        ],
+        tiposServicio: const [1, 15],
+      ),
+    );
+  }
+
+  int consultasPopulares = 0;
+  Failure? fallaPopulares;
+
+  @override
+  Future<Result<List<ProductoPopular>>> populares() async {
+    consultasPopulares++;
+    if (fallaPopulares != null) return ErrorResult(fallaPopulares!);
+    return Success([
+      ProductoPopular(producto: productosDePrueba[0], solicitudes: 12),
+      ProductoPopular(producto: productosDePrueba[1], solicitudes: 0),
+    ]);
   }
 }

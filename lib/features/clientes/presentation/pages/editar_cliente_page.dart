@@ -17,12 +17,14 @@ import '../widgets/formulario_cliente.dart';
 class EditarClientePage extends StatefulWidget {
   const EditarClientePage({
     required this.consultarCodigoPostal,
+    required this.consultarCorreoDisponible,
     required this.onGuardado,
     required this.onCancelar,
     super.key,
   });
 
   final Future<Result<InfoCodigoPostal>> Function(String) consultarCodigoPostal;
+  final Future<Result<bool>> Function(String correo) consultarCorreoDisponible;
   final ValueChanged<ClienteDetalle> onGuardado;
   final VoidCallback onCancelar;
 
@@ -71,6 +73,7 @@ class _EditarClientePageState extends State<EditarClientePage> {
             inicial: DatosCliente.desde(original),
             esEdicion: true,
             consultarCodigoPostal: widget.consultarCodigoPostal,
+            consultarCorreoDisponible: widget.consultarCorreoDisponible,
             textoBoton: 'Guardar cambios',
             guardando: estado.guardando,
             onGuardar: (datos, _) => context.read<EditarClienteCubit>().guardar(original, datos),
