@@ -19,17 +19,26 @@ abstract final class AppConfig {
         esDebug: kDebugMode,
         isWeb: kIsWeb,
         plataforma: defaultTargetPlatform,
+        origenWeb: kIsWeb ? Uri.base.origin : null,
       );
 
   /// Backend local de desarrollo. En el emulador de Android, "localhost" es el propio
   /// emulador; 10.0.2.2 es la computadora que lo ejecuta.
+  ///
+  /// En web, una ruta que empieza con "/" (por ejemplo "/api") se resuelve contra el
+  /// dominio de la pagina: el hosting de la web reenvia esa ruta a la API (proxy). Asi la
+  /// cookie de sesion es del mismo sitio que la pagina y el navegador si la envia
+  /// (SameSite=Strict), incluso en Safari, que bloquea las cookies de otros dominios.
   static String resolverUrl({
     required String configurada,
     required bool esDebug,
     required bool isWeb,
     required TargetPlatform plataforma,
+    String? origenWeb,
   }) {
-    if (configurada.trim().isNotEmpty || !esDebug) return configurada;
+    final url = configurada.trim();
+    if (isWeb && origenWeb != null && url.startsWith('/')) return '$origenWeb$url';
+    if (url.isNotEmpty || !esDebug) return url;
     return !isWeb && plataforma == TargetPlatform.android
         ? 'http://10.0.2.2:8080'
         : 'http://localhost:8080';

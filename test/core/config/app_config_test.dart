@@ -4,6 +4,30 @@ import 'package:pagosapp/core/config/app_config.dart';
 
 void main() {
   group('AppConfig.resolverUrl', () {
+    test('en web una ruta relativa usa el dominio de la pagina (proxy hacia la API)', () {
+      expect(
+        AppConfig.resolverUrl(
+          configurada: '/api',
+          esDebug: false,
+          isWeb: true,
+          plataforma: TargetPlatform.windows,
+          origenWeb: 'https://pagosapp.onrender.com',
+        ),
+        'https://pagosapp.onrender.com/api',
+      );
+      AppConfig.validateConfig(baseUrl: 'https://pagosapp.onrender.com/api', env: 'prod', isWeb: true);
+    });
+
+    test('en movil una ruta relativa no es valida', () {
+      final url = AppConfig.resolverUrl(
+        configurada: '/api',
+        esDebug: false,
+        isWeb: false,
+        plataforma: TargetPlatform.android,
+      );
+      expect(() => AppConfig.validateConfig(baseUrl: url, env: 'prod', isWeb: false), throwsStateError);
+    });
+
     test('sin configuracion en debug usa el backend local', () {
       expect(
         AppConfig.resolverUrl(configurada: '', esDebug: true, isWeb: true, plataforma: TargetPlatform.windows),
