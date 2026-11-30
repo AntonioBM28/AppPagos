@@ -44,7 +44,6 @@ void main() {
           'servicios': [
             {'idServicio': 79, 'servicio': 'Telcel', 'imagenUrl': 'https://img.test/79.png'},
           ],
-          'tiposServicio': [1, 10],
         }),
       );
       final repo = CatalogoRepositoryImpl(ApiClient(dioDePrueba(adapter, interceptores: [const ErrorInterceptor()])));
@@ -66,7 +65,6 @@ void main() {
       expect(pagina.productos.single.imagenUrl, 'https://img.test/79.png');
       expect(pagina.productos.single.leyenda, 'Recarga');
       expect(pagina.servicios.single.servicio, 'Telcel');
-      expect(pagina.tiposServicio, [1, 10]);
     });
 
     test('precio 0 es monto variable', () {

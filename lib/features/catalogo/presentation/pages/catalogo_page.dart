@@ -52,31 +52,27 @@ class _CatalogoPageState extends State<CatalogoPage> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _PanelFiltros(
-        filtro: estado.filtro.conTexto(_texto.text),
-        servicios: estado.servicios,
-        tipos: estado.tiposServicio,
-      ),
+      builder: (_) => _PanelFiltros(filtro: estado.filtro.conTexto(_texto.text), servicios: estado.servicios),
     );
     if (filtro != null) await _cubit.buscar(filtro);
   }
 
   void _verProducto(Producto producto) => unawaited(
-        showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          showDragHandle: true,
-          builder: (hoja) => _DetalleProducto(
-            producto: producto,
-            onComprar: widget.onComprar == null
-                ? null
-                : () {
-                    Navigator.of(hoja).pop();
-                    widget.onComprar!(producto);
-                  },
-          ),
-        ),
-      );
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (hoja) => _DetalleProducto(
+        producto: producto,
+        onComprar: widget.onComprar == null
+            ? null
+            : () {
+                Navigator.of(hoja).pop();
+                widget.onComprar!(producto);
+              },
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -89,11 +85,7 @@ class _CatalogoPageState extends State<CatalogoPage> {
             actions: [
               IconButton(
                 tooltip: activos == 0 ? 'Filtros' : 'Filtros ($activos activos)',
-                icon: Badge(
-                  isLabelVisible: activos > 0,
-                  label: Text('$activos'),
-                  child: const Icon(Icons.tune),
-                ),
+                icon: Badge(isLabelVisible: activos > 0, label: Text('$activos'), child: const Icon(Icons.tune)),
                 onPressed: _abrirFiltros,
               ),
             ],
@@ -113,64 +105,54 @@ class _CatalogoPageState extends State<CatalogoPage> {
   }
 
   Widget _centrado(Widget hijo) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppSizes.anchoMaximoContenido),
-          child: hijo,
-        ),
-      );
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppSizes.anchoMaximoContenido),
+      child: hijo,
+    ),
+  );
 
   Widget _encabezado(CatalogoState estado) => Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _texto,
-              inputFormatters: Formateadores.textoSeguro(60),
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _buscarTexto(),
-              decoration: InputDecoration(
-                labelText: 'Buscar producto o servicio',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: IconButton(tooltip: 'Buscar', icon: const Icon(Icons.arrow_forward), onPressed: _buscarTexto),
-              ),
-            ),
-            if (estado.filtro.tieneCriterios) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                children: _chipsFiltros(estado),
-              ),
-            ],
-          ],
+    padding: const EdgeInsets.all(AppSpacing.md),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _texto,
+          inputFormatters: Formateadores.textoSeguro(60),
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _buscarTexto(),
+          decoration: InputDecoration(
+            labelText: 'Buscar producto o servicio',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: IconButton(tooltip: 'Buscar', icon: const Icon(Icons.arrow_forward), onPressed: _buscarTexto),
+          ),
         ),
-      );
+        if (estado.filtro.tieneCriterios) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.xs, children: _chipsFiltros(estado)),
+        ],
+      ],
+    ),
+  );
 
   List<Widget> _chipsFiltros(CatalogoState estado) {
     final f = estado.filtro;
     final servicio = estado.servicios.where((s) => s.idServicio == f.idServicio).firstOrNull;
-    FiltroProductos sin({bool servicio = false, bool tipo = false, bool precio = false}) => FiltroProductos(
-          texto: f.texto,
-          idServicio: servicio ? null : f.idServicio,
-          idCatTipoServicio: tipo ? null : f.idCatTipoServicio,
-          precioMin: precio ? null : f.precioMin,
-          precioMax: precio ? null : f.precioMax,
-          orden: f.orden,
-        );
+    FiltroProductos sin({bool servicio = false, bool precio = false}) => FiltroProductos(
+      texto: f.texto,
+      idServicio: servicio ? null : f.idServicio,
+      precioMin: precio ? null : f.precioMin,
+      precioMax: precio ? null : f.precioMax,
+      orden: f.orden,
+    );
     return [
       if (f.idServicio != null)
         InputChip(
           label: Text(servicio?.servicio ?? 'Servicio ${f.idServicio}'),
           onDeleted: () => _cubit.buscar(sin(servicio: true)),
         ),
-      if (f.idCatTipoServicio != null)
-        InputChip(label: Text('Tipo ${f.idCatTipoServicio}'), onDeleted: () => _cubit.buscar(sin(tipo: true))),
       if (f.precioMin != null || f.precioMax != null)
-        InputChip(
-          label: Text(_rango(f.precioMin, f.precioMax)),
-          onDeleted: () => _cubit.buscar(sin(precio: true)),
-        ),
+        InputChip(label: Text(_rango(f.precioMin, f.precioMax)), onDeleted: () => _cubit.buscar(sin(precio: true))),
       ActionChip(
         avatar: const Icon(Icons.clear_all, size: 18),
         label: const Text('Limpiar'),
@@ -183,11 +165,11 @@ class _CatalogoPageState extends State<CatalogoPage> {
   }
 
   static String _rango(double? min, double? max) => switch ((min, max)) {
-        (final a?, final b?) => '${_moneda.format(a)} a ${_moneda.format(b)}',
-        (final a?, null) => 'Desde ${_moneda.format(a)}',
-        (null, final b?) => 'Hasta ${_moneda.format(b)}',
-        _ => '',
-      };
+    (final a?, final b?) => '${_moneda.format(a)} a ${_moneda.format(b)}',
+    (final a?, null) => 'Desde ${_moneda.format(a)}',
+    (null, final b?) => 'Hasta ${_moneda.format(b)}',
+    _ => '',
+  };
 
   List<Widget> _resultados(CatalogoState estado) {
     if (estado.cargando && estado.productos.isEmpty) {
@@ -222,9 +204,7 @@ class _CatalogoPageState extends State<CatalogoPage> {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             child: Row(
               children: [
-                Expanded(
-                  child: Text('${estado.total} producto(s)', style: Theme.of(context).textTheme.labelLarge),
-                ),
+                Expanded(child: Text('${estado.total} producto(s)', style: Theme.of(context).textTheme.labelLarge)),
                 Text(estado.filtro.orden.etiqueta, style: Theme.of(context).textTheme.labelMedium),
               ],
             ),
@@ -241,10 +221,8 @@ class _CatalogoPageState extends State<CatalogoPage> {
             mainAxisSpacing: AppSpacing.sm,
           ),
           itemCount: estado.productos.length,
-          itemBuilder: (context, i) => _TarjetaProducto(
-            producto: estado.productos[i],
-            onTap: () => _verProducto(estado.productos[i]),
-          ),
+          itemBuilder: (context, i) =>
+              _TarjetaProducto(producto: estado.productos[i], onTap: () => _verProducto(estado.productos[i])),
         ),
       ),
       SliverToBoxAdapter(
@@ -302,8 +280,12 @@ class _TarjetaProducto extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Expanded(
-                      child: Text(producto.nombre, maxLines: 3, overflow: TextOverflow.ellipsis,
-                          style: tema.textTheme.bodyMedium),
+                      child: Text(
+                        producto.nombre,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: tema.textTheme.bodyMedium,
+                      ),
                     ),
                     Text(_precio(producto), style: tema.textTheme.titleMedium),
                   ],
@@ -331,7 +313,6 @@ class _DetalleProducto extends StatelessWidget {
       'Precio': _precio(producto),
       'Clave del producto': '${producto.idProducto}',
       'Clave del servicio': '${producto.idServicio}',
-      if (producto.idCatTipoServicio != null) 'Tipo de servicio': '${producto.idCatTipoServicio}',
       if (producto.tipoReferencia != null) 'Tipo de referencia': producto.tipoReferencia!.toUpperCase(),
     };
     return SafeArea(
@@ -384,13 +365,12 @@ class _DetalleProducto extends StatelessWidget {
   }
 }
 
-/// Filtros combinables: servicio, tipo de servicio, rango de precio y orden.
+/// Filtros combinables: servicio, rango de precio y orden.
 class _PanelFiltros extends StatefulWidget {
-  const _PanelFiltros({required this.filtro, required this.servicios, required this.tipos});
+  const _PanelFiltros({required this.filtro, required this.servicios});
 
   final FiltroProductos filtro;
   final List<ServicioCatalogo> servicios;
-  final List<int> tipos;
 
   @override
   State<_PanelFiltros> createState() => _PanelFiltrosState();
@@ -399,7 +379,6 @@ class _PanelFiltros extends StatefulWidget {
 class _PanelFiltrosState extends State<_PanelFiltros> {
   final _formulario = GlobalKey<FormState>();
   late int? _servicio = widget.filtro.idServicio;
-  late int? _tipo = widget.filtro.idCatTipoServicio;
   late OrdenProducto _orden = widget.filtro.orden;
   late final _min = TextEditingController(text: _texto(widget.filtro.precioMin));
   late final _max = TextEditingController(text: _texto(widget.filtro.precioMax));
@@ -422,14 +401,15 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
 
   void _aplicar() {
     if (!(_formulario.currentState?.validate() ?? false)) return;
-    Navigator.of(context).pop(FiltroProductos(
-      texto: widget.filtro.texto,
-      idServicio: _servicio,
-      idCatTipoServicio: _tipo,
-      precioMin: _valor(_min),
-      precioMax: _valor(_max),
-      orden: _orden,
-    ));
+    Navigator.of(context).pop(
+      FiltroProductos(
+        texto: widget.filtro.texto,
+        idServicio: _servicio,
+        precioMin: _valor(_min),
+        precioMax: _valor(_max),
+        orden: _orden,
+      ),
+    );
   }
 
   @override
@@ -466,17 +446,6 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
                     ),
                 ],
                 onChanged: (v) => setState(() => _servicio = v),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              DropdownButtonFormField<int?>(
-                initialValue: _tipo,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Tipo de servicio', prefixIcon: Icon(Icons.category_outlined)),
-                items: [
-                  const DropdownMenuItem(child: Text('Todos')),
-                  for (final t in widget.tipos) DropdownMenuItem(value: t, child: Text('Tipo $t')),
-                ],
-                onChanged: (v) => setState(() => _tipo = v),
               ),
               const SizedBox(height: AppSpacing.md),
               Row(
@@ -522,7 +491,9 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Expanded(child: AppButton(texto: 'Aplicar', icono: Icons.check, onPressed: _aplicar)),
+                  Expanded(
+                    child: AppButton(texto: 'Aplicar', icono: Icons.check, onPressed: _aplicar),
+                  ),
                 ],
               ),
             ],

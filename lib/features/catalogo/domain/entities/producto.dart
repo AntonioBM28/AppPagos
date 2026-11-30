@@ -34,8 +34,17 @@ class Producto extends Equatable {
   bool get montoVariable => precio <= 0;
 
   @override
-  List<Object?> get props =>
-      [idProducto, idServicio, idCatTipoServicio, nombre, servicio, precio, tipoReferencia, leyenda, imagenUrl];
+  List<Object?> get props => [
+    idProducto,
+    idServicio,
+    idCatTipoServicio,
+    nombre,
+    servicio,
+    precio,
+    tipoReferencia,
+    leyenda,
+    imagenUrl,
+  ];
 }
 
 /// Producto de la seccion "Los más solicitados" del inicio.
@@ -82,7 +91,6 @@ class FiltroProductos extends Equatable {
   const FiltroProductos({
     this.texto,
     this.idServicio,
-    this.idCatTipoServicio,
     this.precioMin,
     this.precioMax,
     this.orden = OrdenProducto.nombre,
@@ -92,7 +100,6 @@ class FiltroProductos extends Equatable {
 
   final String? texto;
   final int? idServicio;
-  final int? idCatTipoServicio;
   final double? precioMin;
   final double? precioMax;
   final OrdenProducto orden;
@@ -100,39 +107,32 @@ class FiltroProductos extends Equatable {
   final int tamanio;
 
   bool get tieneCriterios =>
-      (texto != null && texto!.trim().isNotEmpty) ||
-      idServicio != null ||
-      idCatTipoServicio != null ||
-      precioMin != null ||
-      precioMax != null;
+      (texto != null && texto!.trim().isNotEmpty) || idServicio != null || precioMin != null || precioMax != null;
 
   /// Cuantos filtros (sin contar el texto ni el orden) estan aplicados.
-  int get filtrosActivos =>
-      [idServicio, idCatTipoServicio, precioMin, precioMax].where((f) => f != null).length;
+  int get filtrosActivos => [idServicio, precioMin, precioMax].where((f) => f != null).length;
 
   FiltroProductos enPagina(int pagina) => FiltroProductos(
-        texto: texto,
-        idServicio: idServicio,
-        idCatTipoServicio: idCatTipoServicio,
-        precioMin: precioMin,
-        precioMax: precioMax,
-        orden: orden,
-        pagina: pagina,
-        tamanio: tamanio,
-      );
+    texto: texto,
+    idServicio: idServicio,
+    precioMin: precioMin,
+    precioMax: precioMax,
+    orden: orden,
+    pagina: pagina,
+    tamanio: tamanio,
+  );
 
   FiltroProductos conTexto(String? texto) => FiltroProductos(
-        texto: texto,
-        idServicio: idServicio,
-        idCatTipoServicio: idCatTipoServicio,
-        precioMin: precioMin,
-        precioMax: precioMax,
-        orden: orden,
-        tamanio: tamanio,
-      );
+    texto: texto,
+    idServicio: idServicio,
+    precioMin: precioMin,
+    precioMax: precioMax,
+    orden: orden,
+    tamanio: tamanio,
+  );
 
   @override
-  List<Object?> get props => [texto, idServicio, idCatTipoServicio, precioMin, precioMax, orden, pagina, tamanio];
+  List<Object?> get props => [texto, idServicio, precioMin, precioMax, orden, pagina, tamanio];
 }
 
 class PaginaProductos extends Equatable {
@@ -142,7 +142,6 @@ class PaginaProductos extends Equatable {
     required this.totalPaginas,
     required this.totalElementos,
     this.servicios = const [],
-    this.tiposServicio = const [],
   });
 
   final List<Producto> productos;
@@ -152,12 +151,11 @@ class PaginaProductos extends Equatable {
 
   /// Opciones para los filtros (todo el catalogo, no solo esta pagina).
   final List<ServicioCatalogo> servicios;
-  final List<int> tiposServicio;
 
   bool get hayMas => pagina + 1 < totalPaginas;
 
   @override
-  List<Object?> get props => [productos, pagina, totalPaginas, totalElementos, servicios, tiposServicio];
+  List<Object?> get props => [productos, pagina, totalPaginas, totalElementos, servicios];
 }
 
 /// Que pide la compra de un producto (las mismas reglas que valida el servidor).

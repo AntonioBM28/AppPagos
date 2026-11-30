@@ -9,7 +9,6 @@ class CatalogoState extends Equatable {
     this.filtro = const FiltroProductos(),
     this.productos = const [],
     this.servicios = const [],
-    this.tiposServicio = const [],
     this.total = 0,
     this.hayMas = false,
     this.cargando = false,
@@ -20,7 +19,6 @@ class CatalogoState extends Equatable {
   final FiltroProductos filtro;
   final List<Producto> productos;
   final List<ServicioCatalogo> servicios;
-  final List<int> tiposServicio;
   final int total;
   final bool hayMas;
   final bool cargando;
@@ -31,28 +29,24 @@ class CatalogoState extends Equatable {
     FiltroProductos? filtro,
     List<Producto>? productos,
     List<ServicioCatalogo>? servicios,
-    List<int>? tiposServicio,
     int? total,
     bool? hayMas,
     bool? cargando,
     bool? cargandoMas,
     String? error,
-  }) =>
-      CatalogoState(
-        filtro: filtro ?? this.filtro,
-        productos: productos ?? this.productos,
-        servicios: servicios ?? this.servicios,
-        tiposServicio: tiposServicio ?? this.tiposServicio,
-        total: total ?? this.total,
-        hayMas: hayMas ?? this.hayMas,
-        cargando: cargando ?? this.cargando,
-        cargandoMas: cargandoMas ?? this.cargandoMas,
-        error: error,
-      );
+  }) => CatalogoState(
+    filtro: filtro ?? this.filtro,
+    productos: productos ?? this.productos,
+    servicios: servicios ?? this.servicios,
+    total: total ?? this.total,
+    hayMas: hayMas ?? this.hayMas,
+    cargando: cargando ?? this.cargando,
+    cargandoMas: cargandoMas ?? this.cargandoMas,
+    error: error,
+  );
 
   @override
-  List<Object?> get props =>
-      [filtro, productos, servicios, tiposServicio, total, hayMas, cargando, cargandoMas, error];
+  List<Object?> get props => [filtro, productos, servicios, total, hayMas, cargando, cargandoMas, error];
 }
 
 /// Consulta del catalogo (solo lectura) con filtros combinables y paginacion.
@@ -68,14 +62,15 @@ class CatalogoCubit extends Cubit<CatalogoState> {
     final resultado = await _consultar(nuevo);
     if (isClosed) return;
     resultado.fold(
-      (pagina) => emit(state.copyWith(
-        productos: pagina.productos,
-        servicios: pagina.servicios,
-        tiposServicio: pagina.tiposServicio,
-        total: pagina.totalElementos,
-        hayMas: pagina.hayMas,
-        cargando: false,
-      )),
+      (pagina) => emit(
+        state.copyWith(
+          productos: pagina.productos,
+          servicios: pagina.servicios,
+          total: pagina.totalElementos,
+          hayMas: pagina.hayMas,
+          cargando: false,
+        ),
+      ),
       (falla) => emit(state.copyWith(cargando: false, error: falla.message)),
     );
   }
@@ -87,13 +82,15 @@ class CatalogoCubit extends Cubit<CatalogoState> {
     final resultado = await _consultar(siguiente);
     if (isClosed) return;
     resultado.fold(
-      (pagina) => emit(state.copyWith(
-        filtro: siguiente,
-        productos: [...state.productos, ...pagina.productos],
-        total: pagina.totalElementos,
-        hayMas: pagina.hayMas,
-        cargandoMas: false,
-      )),
+      (pagina) => emit(
+        state.copyWith(
+          filtro: siguiente,
+          productos: [...state.productos, ...pagina.productos],
+          total: pagina.totalElementos,
+          hayMas: pagina.hayMas,
+          cargandoMas: false,
+        ),
+      ),
       (falla) => emit(state.copyWith(cargandoMas: false, error: falla.message)),
     );
   }

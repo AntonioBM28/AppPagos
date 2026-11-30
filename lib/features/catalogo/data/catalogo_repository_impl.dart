@@ -51,7 +51,6 @@ class CatalogoRepositoryImpl implements CatalogoRepository {
     return {
       if (texto != null && texto.isNotEmpty) 'texto': texto,
       'idServicio': ?f.idServicio,
-      'idCatTipoServicio': ?f.idCatTipoServicio,
       'precioMin': ?f.precioMin,
       'precioMax': ?f.precioMax,
       'orden': f.orden.codigo,
@@ -77,7 +76,6 @@ class CatalogoRepositoryImpl implements CatalogoRepository {
               imagenUrl: s['imagenUrl'] as String?,
             ),
         ],
-        tiposServicio: [for (final t in json['tiposServicio'] as List<dynamic>? ?? const []) t as int],
       );
     } on Object {
       throw const InvalidResponseException();
@@ -85,15 +83,15 @@ class CatalogoRepositoryImpl implements CatalogoRepository {
   }
 
   static Producto producto(Map<String, dynamic> p) => Producto(
-        idProducto: p['idProducto'] as int,
-        idServicio: p['idServicio'] as int,
-        idCatTipoServicio: p['idCatTipoServicio'] as int?,
-        tipoFront: p['tipoFront'] as int?,
-        nombre: p['nombre'] as String? ?? '',
-        servicio: p['servicio'] as String? ?? '',
-        precio: (p['precio'] as num?)?.toDouble() ?? 0,
-        tipoReferencia: p['tipoReferencia'] as String?,
-        leyenda: (p['leyenda'] as String?)?.trim(),
-        imagenUrl: p['imagenUrl'] as String?,
-      );
+    idProducto: p['idProducto'] as int,
+    idServicio: p['idServicio'] as int,
+    idCatTipoServicio: p['idCatTipoServicio'] as int?,
+    tipoFront: p['tipoFront'] as int?,
+    nombre: p['nombre'] as String? ?? '',
+    servicio: p['servicio'] as String? ?? '',
+    precio: (p['precio'] as num?)?.toDouble() ?? 0,
+    tipoReferencia: p['tipoReferencia'] as String?,
+    leyenda: (p['leyenda'] as String?)?.trim(),
+    imagenUrl: p['imagenUrl'] as String?,
+  );
 }

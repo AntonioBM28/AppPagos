@@ -85,10 +85,30 @@ class _FormularioClienteState extends State<FormularioCliente> {
   final Map<String, Future<void>> _revisionesCorreo = {};
 
   static const _campos = [
-    'nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno', 'curp', 'rfc', 'nacionalidad',
-    'correo', 'telefonoMovil', 'telefonoAlternativo', 'calle', 'numeroExterior', 'numeroInterior',
-    'codigoPostal', 'empresa', 'password', 'confirmarPassword', 'fecha',
+    'nombre',
+    'segundoNombre',
+    'apellidoPaterno',
+    'apellidoMaterno',
+    'curp',
+    'rfc',
+    'nacionalidad',
+    'correo',
+    'telefonoMovil',
+    'telefonoAlternativo',
+    'calle',
+    'numeroExterior',
+    'numeroInterior',
+    'codigoPostal',
+    'empresa',
+    'password',
+    'confirmarPassword',
+    'fecha',
   ];
+
+  /// Llave de cada campo de texto, para revalidar uno solo cuando cambia algo de lo que depende.
+  final Map<String, GlobalKey<FormFieldState<String>>> _llaves = {
+    for (final campo in _campos) campo: GlobalKey<FormFieldState<String>>(),
+  };
 
   @override
   void initState() {
@@ -168,6 +188,13 @@ class _FormularioClienteState extends State<FormularioCliente> {
         },
       );
     });
+    // Un codigo postal que no existe se avisa al momento; si ya tenia error y ahora es valido, se quita
+    final campo = _llaves['codigoPostal']!.currentState;
+    if (_errorCp != null) {
+      campo?.validate();
+    } else {
+      _revalidarSiTieneError('codigoPostal');
+    }
   }
 
   // ------------------------------------------------------------------ CURP y RFC
@@ -193,6 +220,16 @@ class _FormularioClienteState extends State<FormularioCliente> {
     );
     _curpCalculada = _autocompletar('curp', curp, _curpCalculada);
     _rfcCalculado = _autocompletar('rfc', rfc, _rfcCalculado);
+    // Si la CURP o el RFC ya mostraban un error, se revisan de nuevo con los datos actuales
+    _revalidarSiTieneError('curp');
+    _revalidarSiTieneError('rfc');
+  }
+
+  /// Vuelve a validar un campo solo si ya esta marcado en rojo (para quitar el error en
+  /// cuanto se corrige algo de lo que depende), sin marcar campos que el usuario no ha tocado.
+  void _revalidarSiTieneError(String campo) {
+    final estado = _llaves[campo]!.currentState;
+    if (estado != null && estado.hasError) estado.validate();
   }
 
   /// Escribe el valor calculado solo si el campo esta vacio o conserva el calculo anterior:
@@ -233,7 +270,14 @@ class _FormularioClienteState extends State<FormularioCliente> {
       // Si falla la red no se bloquea el registro: el servidor vuelve a validar al guardar
       (_) => _revisionesCorreo.remove(correo),
     );
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // "Ya registrado" se muestra al momento, aunque el usuario siga escribiendo en el campo
+    if (_correo == correo && _correosRevisados[correo] == false) {
+      _llaves['correo']!.currentState?.validate();
+    } else {
+      _revalidarSiTieneError('correo');
+    }
   }
 
   bool get _revisandoCorreo {
@@ -305,9 +349,11 @@ class _FormularioClienteState extends State<FormularioCliente> {
   @override
   Widget build(BuildContext context) {
     final bloqueado = widget.guardando;
+    // Sin validacion automatica a nivel formulario: con ella, tocar un solo campo marcaba en
+    // rojo todos los demas. Cada campo se valida por su cuenta al salir de el, y al guardar se
+    // validan todos.
     return Form(
       key: _formulario,
-      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -316,29 +362,45 @@ class _FormularioClienteState extends State<FormularioCliente> {
               titulo: 'Datos personales',
               icono: Icons.badge_outlined,
               children: [
-                _texto('nombre', 'Nombre', Icons.person_outline,
-                    formatos: Formateadores.soloLetras,
-                    longitudMaxima: ValidacionesCliente.maximoNombre,
-                    validator: (v) => ValidacionesCliente.nombre(v, campo: 'El nombre'),
-                    alCambiar: (_) => _recalcularClaves(),
-                    autofill: const [AutofillHints.givenName]),
-                _texto('segundoNombre', 'Segundo nombre (opcional)', Icons.person_outline,
-                    formatos: Formateadores.soloLetras,
-                    longitudMaxima: ValidacionesCliente.maximoNombre,
-                    validator: (v) => ValidacionesCliente.nombreOpcional(v, campo: 'El segundo nombre'),
-                    alCambiar: (_) => _recalcularClaves(),
-                    autofill: const [AutofillHints.middleName]),
-                _texto('apellidoPaterno', 'Apellido paterno', Icons.person_outline,
-                    formatos: Formateadores.soloLetras,
-                    longitudMaxima: ValidacionesCliente.maximoNombre,
-                    validator: (v) => ValidacionesCliente.nombre(v, campo: 'El apellido paterno'),
-                    alCambiar: (_) => _recalcularClaves(),
-                    autofill: const [AutofillHints.familyName]),
-                _texto('apellidoMaterno', 'Apellido materno', Icons.person_outline,
-                    formatos: Formateadores.soloLetras,
-                    longitudMaxima: ValidacionesCliente.maximoNombre,
-                    alCambiar: (_) => _recalcularClaves(),
-                    validator: (v) => ValidacionesCliente.nombre(v, campo: 'El apellido materno')),
+                _texto(
+                  'nombre',
+                  'Nombre',
+                  Icons.person_outline,
+                  formatos: Formateadores.soloLetras,
+                  longitudMaxima: ValidacionesCliente.maximoNombre,
+                  validator: (v) => ValidacionesCliente.nombre(v, campo: 'El nombre'),
+                  alCambiar: (_) => _recalcularClaves(),
+                  autofill: const [AutofillHints.givenName],
+                ),
+                _texto(
+                  'segundoNombre',
+                  'Segundo nombre (opcional)',
+                  Icons.person_outline,
+                  formatos: Formateadores.soloLetras,
+                  longitudMaxima: ValidacionesCliente.maximoNombre,
+                  validator: (v) => ValidacionesCliente.nombreOpcional(v, campo: 'El segundo nombre'),
+                  alCambiar: (_) => _recalcularClaves(),
+                  autofill: const [AutofillHints.middleName],
+                ),
+                _texto(
+                  'apellidoPaterno',
+                  'Apellido paterno',
+                  Icons.person_outline,
+                  formatos: Formateadores.soloLetras,
+                  longitudMaxima: ValidacionesCliente.maximoNombre,
+                  validator: (v) => ValidacionesCliente.nombre(v, campo: 'El apellido paterno'),
+                  alCambiar: (_) => _recalcularClaves(),
+                  autofill: const [AutofillHints.familyName],
+                ),
+                _texto(
+                  'apellidoMaterno',
+                  'Apellido materno',
+                  Icons.person_outline,
+                  formatos: Formateadores.soloLetras,
+                  longitudMaxima: ValidacionesCliente.maximoNombre,
+                  alCambiar: (_) => _recalcularClaves(),
+                  validator: (v) => ValidacionesCliente.nombre(v, campo: 'El apellido materno'),
+                ),
                 _campoFecha(bloqueado),
                 _desplegable<Sexo>(
                   etiqueta: 'Sexo',
@@ -348,9 +410,9 @@ class _FormularioClienteState extends State<FormularioCliente> {
                   alCambiar: bloqueado
                       ? null
                       : (s) => setState(() {
-                            _sexo = s;
-                            _recalcularClaves();
-                          }),
+                          _sexo = s;
+                          _recalcularClaves();
+                        }),
                 ),
                 if (!widget.esEdicion)
                   _desplegable<EntidadNacimiento>(
@@ -361,31 +423,45 @@ class _FormularioClienteState extends State<FormularioCliente> {
                     alCambiar: bloqueado
                         ? null
                         : (e) => setState(() {
-                              _entidad = e;
-                              _recalcularClaves();
-                            }),
+                            _entidad = e;
+                            _recalcularClaves();
+                          }),
                   ),
-                _texto('curp', 'CURP', Icons.fingerprint,
-                    formatos: Formateadores.claveMayusculas(18),
-                    habilitado: !widget.esEdicion,
-                    ayuda: widget.esEdicion
-                        ? 'La CURP no se puede modificar'
-                        : 'Se calcula con tus datos. Compárala con tu CURP oficial: los 2 últimos caracteres pueden variar',
-                    validator: widget.esEdicion
-                        ? null
-                        : (v) => ValidacionesCliente.curp(v,
-                            fechaNacimiento: _fechaNacimiento, sexo: _sexo, entidad: _entidad)),
-                _texto('rfc', 'RFC', Icons.receipt_outlined,
-                    formatos: Formateadores.claveMayusculas(13),
-                    habilitado: !widget.esEdicion,
-                    ayuda: widget.esEdicion
-                        ? 'El RFC no se puede modificar'
-                        : 'Se calcula con tus datos. Verifica la homoclave con tu constancia del SAT',
-                    validator: widget.esEdicion ? null : (v) => ValidacionesCliente.rfc(v, curp: _c['curp']!.text)),
-                _texto('nacionalidad', 'Nacionalidad', Icons.flag_outlined,
-                    formatos: Formateadores.claveMayusculas(3, permitirNumeros: false),
-                    ayuda: 'Código de 3 letras, por ejemplo MEX',
-                    validator: ValidacionesCliente.nacionalidad),
+                _texto(
+                  'curp',
+                  'CURP',
+                  Icons.fingerprint,
+                  formatos: Formateadores.claveMayusculas(18),
+                  habilitado: !widget.esEdicion,
+                  ayuda: widget.esEdicion ? 'La CURP no se puede modificar' : 'Se calcula con tus datos. Compárala con tu CURP oficial: los 2 últimos caracteres pueden variar',
+                  validator: widget.esEdicion
+                      ? null
+                      : (v) => ValidacionesCliente.curp(
+                          v,
+                          fechaNacimiento: _fechaNacimiento,
+                          sexo: _sexo,
+                          entidad: _entidad,
+                        ),
+                ),
+                _texto(
+                  'rfc',
+                  'RFC',
+                  Icons.receipt_outlined,
+                  formatos: Formateadores.claveMayusculas(13),
+                  habilitado: !widget.esEdicion,
+                  ayuda: widget.esEdicion
+                      ? 'El RFC no se puede modificar'
+                      : 'Se calcula con tus datos. Verifica la homoclave con tu constancia del SAT',
+                  validator: widget.esEdicion ? null : (v) => ValidacionesCliente.rfc(v, curp: _c['curp']!.text),
+                ),
+                _texto(
+                  'nacionalidad',
+                  'Nacionalidad',
+                  Icons.flag_outlined,
+                  formatos: Formateadores.claveMayusculas(3, permitirNumeros: false),
+                  ayuda: 'Código de 3 letras, por ejemplo MEX',
+                  validator: ValidacionesCliente.nacionalidad,
+                ),
                 _desplegable<EstadoCivil>(
                   etiqueta: 'Estado civil',
                   icono: Icons.favorite_border,
@@ -399,54 +475,82 @@ class _FormularioClienteState extends State<FormularioCliente> {
               titulo: 'Contacto',
               icono: Icons.contact_phone_outlined,
               children: [
-                _texto('correo', 'Correo electrónico', Icons.alternate_email,
-                    teclado: TextInputType.emailAddress,
-                    formatos: Formateadores.correo,
-                    longitudMaxima: ValidacionesCliente.maximoCorreo,
-                    ayuda: _ayudaCorreo,
-                    validator: _validarCorreo,
-                    alCambiar: _alCambiarCorreo,
-                    autofill: const [AutofillHints.email]),
-                _texto('telefonoMovil', 'Teléfono móvil', Icons.smartphone,
-                    teclado: TextInputType.phone,
-                    formatos: Formateadores.soloDigitos(10),
-                    ayuda: '10 dígitos',
-                    validator: (v) => ValidacionesCliente.telefono(v, campo: 'El teléfono móvil'),
-                    autofill: const [AutofillHints.telephoneNumberNational]),
-                _texto('telefonoAlternativo', 'Teléfono alternativo (opcional)', Icons.phone_outlined,
-                    teclado: TextInputType.phone,
-                    formatos: Formateadores.soloDigitos(10),
-                    validator: (v) => ValidacionesCliente.telefonoOpcional(v, campo: 'El teléfono alternativo')),
+                _texto(
+                  'correo',
+                  'Correo electrónico',
+                  Icons.alternate_email,
+                  teclado: TextInputType.emailAddress,
+                  formatos: Formateadores.correo,
+                  longitudMaxima: ValidacionesCliente.maximoCorreo,
+                  ayuda: _ayudaCorreo,
+                  validator: _validarCorreo,
+                  alCambiar: _alCambiarCorreo,
+                  autofill: const [AutofillHints.email],
+                ),
+                _texto(
+                  'telefonoMovil',
+                  'Teléfono móvil',
+                  Icons.smartphone,
+                  teclado: TextInputType.phone,
+                  formatos: Formateadores.soloDigitos(10),
+                  ayuda: '10 dígitos',
+                  validator: (v) => ValidacionesCliente.telefono(v, campo: 'El teléfono móvil'),
+                  autofill: const [AutofillHints.telephoneNumberNational],
+                ),
+                _texto(
+                  'telefonoAlternativo',
+                  'Teléfono alternativo (opcional)',
+                  Icons.phone_outlined,
+                  teclado: TextInputType.phone,
+                  formatos: Formateadores.soloDigitos(10),
+                  validator: (v) => ValidacionesCliente.telefonoOpcional(v, campo: 'El teléfono alternativo'),
+                ),
               ],
             ),
             _Seccion(
               titulo: 'Domicilio',
               icono: Icons.home_outlined,
               children: [
-                _texto('codigoPostal', 'Código postal', Icons.markunread_mailbox_outlined,
-                    teclado: TextInputType.number,
-                    formatos: Formateadores.soloDigitos(5),
-                    ayuda: _consultandoCp
-                        ? 'Buscando colonias...'
-                        : _infoCp == null
-                            ? '5 dígitos'
-                            : '${_infoCp!.municipio}, ${_infoCp!.estado}',
-                    validator: (v) => ValidacionesCliente.codigoPostal(v) ?? _errorCp,
-                    alCambiar: (v) => unawaited(_consultarCp(v)),
-                    autofill: const [AutofillHints.postalCode]),
+                _texto(
+                  'codigoPostal',
+                  'Código postal',
+                  Icons.markunread_mailbox_outlined,
+                  teclado: TextInputType.number,
+                  formatos: Formateadores.soloDigitos(5),
+                  ayuda: _consultandoCp
+                      ? 'Buscando colonias...'
+                      : _infoCp == null
+                      ? '5 dígitos'
+                      : '${_infoCp!.municipio}, ${_infoCp!.estado}',
+                  validator: (v) => ValidacionesCliente.codigoPostal(v) ?? _errorCp,
+                  alCambiar: (v) => unawaited(_consultarCp(v)),
+                  autofill: const [AutofillHints.postalCode],
+                ),
                 _campoColonia(bloqueado),
-                _texto('calle', 'Calle', Icons.signpost_outlined,
-                    formatos: Formateadores.textoSeguro(maximoCalle),
-                    longitudMaxima: maximoCalle,
-                    validator: (v) => ValidacionesCliente.texto(v, campo: 'La calle', maximo: maximoCalle),
-                    autofill: const [AutofillHints.streetAddressLine1]),
-                _texto('numeroExterior', 'Número exterior', Icons.tag,
-                    formatos: Formateadores.textoSeguro(10),
-                    validator: (v) => ValidacionesCliente.texto(v, campo: 'El número exterior', maximo: 10)),
-                _texto('numeroInterior', 'Número interior (opcional)', Icons.tag,
-                    formatos: Formateadores.textoSeguro(10),
-                    validator: (v) =>
-                        ValidacionesCliente.texto(v, campo: 'El número interior', maximo: 10, obligatorio: false)),
+                _texto(
+                  'calle',
+                  'Calle',
+                  Icons.signpost_outlined,
+                  formatos: Formateadores.textoSeguro(maximoCalle),
+                  longitudMaxima: maximoCalle,
+                  validator: (v) => ValidacionesCliente.texto(v, campo: 'La calle', maximo: maximoCalle),
+                  autofill: const [AutofillHints.streetAddressLine1],
+                ),
+                _texto(
+                  'numeroExterior',
+                  'Número exterior',
+                  Icons.tag,
+                  formatos: Formateadores.textoSeguro(10),
+                  validator: (v) => ValidacionesCliente.texto(v, campo: 'El número exterior', maximo: 10),
+                ),
+                _texto(
+                  'numeroInterior',
+                  'Número interior (opcional)',
+                  Icons.tag,
+                  formatos: Formateadores.textoSeguro(10),
+                  validator: (v) =>
+                      ValidacionesCliente.texto(v, campo: 'El número interior', maximo: 10, obligatorio: false),
+                ),
               ],
             ),
             _Seccion(
@@ -460,10 +564,13 @@ class _FormularioClienteState extends State<FormularioCliente> {
                   opciones: {for (final o in Ocupacion.values) o: o.etiqueta},
                   alCambiar: (o) => setState(() => _ocupacion = o),
                 ),
-                _texto('empresa', 'Empresa (opcional)', Icons.business_outlined,
-                    formatos: Formateadores.textoSeguro(100),
-                    validator: (v) =>
-                        ValidacionesCliente.texto(v, campo: 'La empresa', maximo: 100, obligatorio: false)),
+                _texto(
+                  'empresa',
+                  'Empresa (opcional)',
+                  Icons.business_outlined,
+                  formatos: Formateadores.textoSeguro(100),
+                  validator: (v) => ValidacionesCliente.texto(v, campo: 'La empresa', maximo: 100, obligatorio: false),
+                ),
                 _opcional<RangoIngreso>(
                   etiqueta: 'Ingreso mensual',
                   icono: Icons.payments_outlined,
@@ -478,14 +585,22 @@ class _FormularioClienteState extends State<FormularioCliente> {
                 titulo: 'Acceso',
                 icono: Icons.lock_outline,
                 children: [
-                  _texto('password', 'Contraseña', Icons.key_outlined,
-                      esContrasena: true,
-                      ayuda: 'Mínimo 8 caracteres con mayúscula, minúscula, número y carácter especial',
-                      validator: ValidacionesCliente.password,
-                      autofill: const [AutofillHints.newPassword]),
-                  _texto('confirmarPassword', 'Confirmar contraseña', Icons.key_outlined,
-                      esContrasena: true,
-                      validator: (v) => ValidacionesCliente.confirmarPassword(v, _c['password']!.text)),
+                  _texto(
+                    'password',
+                    'Contraseña',
+                    Icons.key_outlined,
+                    esContrasena: true,
+                    ayuda: 'Mínimo 8 caracteres con mayúscula, minúscula, número y carácter especial',
+                    validator: ValidacionesCliente.password,
+                    autofill: const [AutofillHints.newPassword],
+                  ),
+                  _texto(
+                    'confirmarPassword',
+                    'Confirmar contraseña',
+                    Icons.key_outlined,
+                    esContrasena: true,
+                    validator: (v) => ValidacionesCliente.confirmarPassword(v, _c['password']!.text),
+                  ),
                 ],
               ),
             const SizedBox(height: AppSpacing.md),
@@ -515,28 +630,32 @@ class _FormularioClienteState extends State<FormularioCliente> {
     int? longitudMaxima,
     Iterable<String>? autofill,
     ValueChanged<String>? alCambiar,
-  }) =>
-      AppTextField(
-        longitudMaxima: longitudMaxima,
-        mostrarContador: longitudMaxima != null,
-        etiqueta: etiqueta,
-        controller: _c[campo],
-        icono: icono,
-        validator: validator,
-        formatos: formatos,
-        teclado: teclado,
-        ayuda: ayuda,
-        esContrasena: esContrasena,
-        autofill: autofill,
-        accion: TextInputAction.next,
-        habilitado: habilitado && !widget.guardando,
-        onChanged: alCambiar,
-      );
+  }) => AppTextField(
+    longitudMaxima: longitudMaxima,
+    mostrarContador: longitudMaxima != null,
+    etiqueta: etiqueta,
+    controller: _c[campo],
+    icono: icono,
+    validator: validator,
+    formatos: formatos,
+    teclado: teclado,
+    ayuda: ayuda,
+    esContrasena: esContrasena,
+    autofill: autofill,
+    accion: TextInputAction.next,
+    habilitado: habilitado && !widget.guardando,
+    onChanged: alCambiar,
+    validarAlSalir: true,
+    campoKey: _llaves[campo],
+  );
 
   Widget _campoFecha(bool bloqueado) {
     final hoy = DateTime.now();
     final limite = DateTime(hoy.year - ValidacionesCliente.edadMinima, hoy.month, hoy.day);
+    // Sin validacion automatica: abrir el calendario quita el foco al campo y marcaria el error
+    // antes de elegir. Se valida al guardar, o de nuevo al elegir una fecha si ya tenia error.
     return TextFormField(
+      key: _llaves['fecha'],
       controller: _c['fecha'],
       readOnly: true,
       enabled: !bloqueado,
@@ -560,6 +679,7 @@ class _FormularioClienteState extends State<FormularioCliente> {
             _c['fecha']!.text = _formatoFecha(elegida);
             _recalcularClaves();
           });
+          _revalidarSiTieneError('fecha');
         }
       },
     );
@@ -577,8 +697,16 @@ class _FormularioClienteState extends State<FormularioCliente> {
         prefixIcon: const Icon(Icons.location_city_outlined),
         helperText: colonias.isEmpty ? 'Escribe primero el código postal' : null,
       ),
-      items: [for (final c in colonias) DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis))],
+      items: [
+        for (final c in colonias)
+          DropdownMenuItem(
+            value: c,
+            child: Text(c, overflow: TextOverflow.ellipsis),
+          ),
+      ],
       onChanged: bloqueado || colonias.isEmpty ? null : (c) => setState(() => _colonia = c),
+      // Solo se valida al elegir una opcion (o al guardar), no por tocar otros campos
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       validator: (c) => c == null ? 'Elige la colonia' : null,
     );
   }
@@ -589,16 +717,16 @@ class _FormularioClienteState extends State<FormularioCliente> {
     required T? valor,
     required Map<T, String> opciones,
     required ValueChanged<T?>? alCambiar,
-  }) =>
-      DropdownButtonFormField<T>(
-        initialValue: valor,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: etiqueta, prefixIcon: Icon(icono)),
-        items: [for (final o in opciones.entries) DropdownMenuItem(value: o.key, child: Text(o.value))],
-        onChanged: alCambiar,
-        validator: (v) =>
-            ValidacionesCliente.obligatorio(v, campo: etiqueta) ?? (v is Sexo ? _coincideConCurpGuardada() : null),
-      );
+  }) => DropdownButtonFormField<T>(
+    initialValue: valor,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: etiqueta, prefixIcon: Icon(icono)),
+    items: [for (final o in opciones.entries) DropdownMenuItem(value: o.key, child: Text(o.value))],
+    onChanged: alCambiar,
+    autovalidateMode: AutovalidateMode.onUserInteraction,
+    validator: (v) =>
+        ValidacionesCliente.obligatorio(v, campo: etiqueta) ?? (v is Sexo ? _coincideConCurpGuardada() : null),
+  );
 
   /// Desplegable de un catalogo opcional: la primera opcion deja el dato sin especificar.
   Widget _opcional<T extends Object>({
@@ -607,18 +735,20 @@ class _FormularioClienteState extends State<FormularioCliente> {
     required T? valor,
     required Map<T, String> opciones,
     required ValueChanged<T?> alCambiar,
-  }) =>
-      DropdownButtonFormField<T?>(
-        initialValue: valor,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: etiqueta, prefixIcon: Icon(icono)),
-        items: [
-          const DropdownMenuItem(child: Text('Sin especificar')),
-          for (final o in opciones.entries)
-            DropdownMenuItem(value: o.key, child: Text(o.value, overflow: TextOverflow.ellipsis)),
-        ],
-        onChanged: widget.guardando ? null : alCambiar,
-      );
+  }) => DropdownButtonFormField<T?>(
+    initialValue: valor,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: etiqueta, prefixIcon: Icon(icono)),
+    items: [
+      const DropdownMenuItem(child: Text('Sin especificar')),
+      for (final o in opciones.entries)
+        DropdownMenuItem(
+          value: o.key,
+          child: Text(o.value, overflow: TextOverflow.ellipsis),
+        ),
+    ],
+    onChanged: widget.guardando ? null : alCambiar,
+  );
 
   /// En la edicion la CURP no cambia, asi que la fecha y el sexo deben seguir coincidiendo con ella.
   String? _coincideConCurpGuardada() {

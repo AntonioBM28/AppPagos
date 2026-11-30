@@ -51,7 +51,6 @@ class FakeCatalogoRepository implements CatalogoRepository {
           ServicioCatalogo(idServicio: 56, servicio: 'AGUAKAN (Cancun)'),
           ServicioCatalogo(idServicio: 79, servicio: 'Telcel'),
         ],
-        tiposServicio: const [1, 15],
       ),
     );
   }
