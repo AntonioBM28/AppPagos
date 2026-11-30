@@ -19,6 +19,8 @@ class AppTextField extends StatefulWidget {
     this.mostrarContador = false,
     this.onSubmitted,
     this.onChanged,
+    this.validarAlSalir = false,
+    this.campoKey,
     super.key,
   });
 
@@ -40,16 +42,32 @@ class AppTextField extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
 
+  /// En formularios largos: el error aparece al salir del campo (no al primer caracter ni
+  /// por tocar otro campo). Si el campo ya muestra un error, se vuelve a revisar mientras se
+  /// escribe para que desaparezca en cuanto se corrige.
+  final bool validarAlSalir;
+
+  /// Permite al formulario revalidar este campo cuando cambia algo de lo que depende.
+  final GlobalKey<FormFieldState<String>>? campoKey;
+
   @override
   State<AppTextField> createState() => _AppTextFieldState();
 }
 
 class _AppTextFieldState extends State<AppTextField> {
   late bool _oculto = widget.esContrasena;
+  late final GlobalKey<FormFieldState<String>> _campo = widget.campoKey ?? GlobalKey<FormFieldState<String>>();
+
+  void _alCambiar(String valor) {
+    final estado = _campo.currentState;
+    if (widget.validarAlSalir && estado != null && estado.hasError) estado.validate();
+    widget.onChanged?.call(valor);
+  }
 
   @override
   Widget build(BuildContext context) {
     return TextFormField(
+      key: _campo,
       controller: widget.controller,
       validator: widget.validator,
       enabled: widget.habilitado,
@@ -62,8 +80,8 @@ class _AppTextFieldState extends State<AppTextField> {
       inputFormatters: widget.formatos,
       maxLength: widget.longitudMaxima,
       onFieldSubmitted: widget.onSubmitted,
-      onChanged: widget.onChanged,
-      autovalidateMode: AutovalidateMode.onUserInteraction,
+      onChanged: _alCambiar,
+      autovalidateMode: widget.validarAlSalir ? AutovalidateMode.onUnfocus : AutovalidateMode.onUserInteraction,
       decoration: InputDecoration(
         labelText: widget.etiqueta,
         helperText: widget.ayuda,

@@ -61,6 +61,43 @@ void main() {
     });
   });
 
+  group('Mensajes de error por campo', () {
+    testWidgets('escribir en un campo no marca los demas; el error aparece al salir del campo vacio', (tester) async {
+      await abrirFormulario(tester);
+
+      await tester.enterText(campo('Nombre'), 'Jose');
+      await tester.pump();
+      expect(find.text('El apellido paterno es obligatorio'), findsNothing);
+      expect(find.text('Sexo es obligatorio'), findsNothing);
+
+      // Pasa por el apellido paterno sin escribir y sigue al materno
+      await tester.tap(campo('Apellido paterno'));
+      await tester.pump();
+      await tester.tap(campo('Apellido materno'));
+      await tester.pump();
+      expect(find.text('El apellido paterno es obligatorio'), findsOneWidget);
+      expect(find.text('El apellido materno es obligatorio'), findsNothing);
+
+      // Al corregirlo, el error se quita mientras escribe
+      await tester.enterText(campo('Apellido paterno'), 'Lopez');
+      await tester.pump();
+      expect(find.text('El apellido paterno es obligatorio'), findsNothing);
+    });
+
+    testWidgets('al guardar se marcan todos los campos que faltan', (tester) async {
+      await abrirFormulario(tester);
+      await tester.enterText(campo('Nombre'), 'Jose');
+
+      await tester.tap(find.text('Crear mi cuenta'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('El apellido paterno es obligatorio'), findsOneWidget);
+      expect(find.text('Sexo es obligatorio'), findsOneWidget);
+      expect(find.text('La fecha de nacimiento es obligatoria'), findsOneWidget);
+      expect(find.text('Revisa los campos marcados en rojo'), findsOneWidget);
+    });
+  });
+
   group('CURP y RFC', () {
     testWidgets('se calculan al capturar nombre, apellidos, fecha, sexo y estado', (tester) async {
       await abrirFormulario(tester);
