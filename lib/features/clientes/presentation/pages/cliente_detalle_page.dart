@@ -17,12 +17,7 @@ import '../cubit/clientes_cubits.dart';
 /// Detalle de un cliente. El EJECUTIVO puede editarlo y darlo de baja o reactivarlo;
 /// el propio cliente solo puede editar sus datos.
 class ClienteDetallePage extends StatefulWidget {
-  const ClienteDetallePage({
-    required this.titulo,
-    required this.onEditar,
-    this.puedeCambiarEstatus = false,
-    super.key,
-  });
+  const ClienteDetallePage({required this.titulo, required this.onEditar, this.puedeCambiarEstatus = false, super.key});
 
   final String titulo;
 
@@ -58,7 +53,7 @@ class _ClienteDetallePageState extends State<ClienteDetallePage> {
       titulo: darDeBaja ? 'Dar de baja al cliente' : 'Reactivar al cliente',
       mensaje: darDeBaja
           ? '${cliente.nombreCompleto} ya no podrá iniciar sesión y sus cuentas quedarán inactivas. '
-              'Sus datos y su historial se conservan, y puedes reactivarlo después.'
+                'Sus datos y su historial se conservan, y puedes reactivarlo después.'
           : '${cliente.nombreCompleto} podrá volver a iniciar sesión. Sus cuentas se reactivan por separado.',
       textoConfirmar: darDeBaja ? 'Dar de baja' : 'Reactivar',
       esDestructiva: darDeBaja,
@@ -103,9 +98,9 @@ class _ClienteDetallePageState extends State<ClienteDetallePage> {
           body: switch (estado) {
             ClienteDetalleState(cargando: true, detalle: null) => const LoadingView(mensaje: 'Cargando datos'),
             ClienteDetalleState(detalle: null, :final error) => ErrorView(
-                mensaje: error ?? 'No fue posible cargar los datos',
-                onReintentar: context.read<ClienteDetalleCubit>().cargar,
-              ),
+              mensaje: error ?? 'No fue posible cargar los datos',
+              onReintentar: context.read<ClienteDetalleCubit>().cargar,
+            ),
             _ => _contenido(detalle!, estado),
           },
         );
@@ -116,48 +111,56 @@ class _ClienteDetallePageState extends State<ClienteDetallePage> {
   Widget _contenido(ClienteDetalle detalle, ClienteDetalleState estado) {
     final c = detalle.cliente;
     final cambiandoEstatus = estado.cambiandoEstatus;
-    final cuentasActivas = [for (final cuenta in detalle.cuentas) if (cuenta.activa) cuenta];
-    final texto = Theme.of(context).textTheme;
+    final cuentasActivas = [
+      for (final cuenta in detalle.cuentas)
+        if (cuenta.activa) cuenta,
+    ];
     return ContenidoCentrado(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(c.nombreCompleto, style: texto.headlineSmall),
-          const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            spacing: AppSpacing.sm,
-            children: [
-              Chip(
-                avatar: Icon(c.activo ? Icons.check_circle : Icons.block, size: 18),
-                label: Text(c.activo ? 'Activo' : 'De baja'),
-              ),
-            ],
-          ),
+          _EncabezadoCliente(cliente: c),
           const SizedBox(height: AppSpacing.md),
-          _Grupo(titulo: 'Datos personales', datos: {
-            'Fecha de nacimiento': _fecha.format(c.fechaNacimiento),
-            'Sexo': c.sexo.etiqueta,
-            'CURP': c.curp,
-            'RFC': c.rfc,
-            'Nacionalidad': c.nacionalidad,
-            'Estado civil': c.estadoCivil.etiqueta,
-          }),
-          _Grupo(titulo: 'Contacto', datos: {
-            'Correo': c.correo,
-            'Teléfono móvil': c.telefonoMovil,
-            if (c.telefonoAlternativo != null) 'Teléfono alternativo': c.telefonoAlternativo!,
-          }),
-          _Grupo(titulo: 'Domicilio', datos: {'Dirección': c.domicilio.resumen}),
-          _Grupo(titulo: 'Información laboral', datos: {
-            'Ocupación': c.ocupacion?.etiqueta ?? 'Sin especificar',
-            'Empresa': c.empresa ?? 'Sin especificar',
-            'Ingreso mensual': c.rangoIngresoMensual?.etiqueta ?? 'Sin especificar',
-          }),
-          _Grupo(titulo: 'Cuentas', datos: {
-            for (final cuenta in detalle.cuentas)
-              cuenta.numeroCuenta: '${_moneda.format(cuenta.saldo)} · ${cuenta.activa ? 'Activa' : 'Inactiva'}',
-            if (detalle.cuentas.isEmpty) 'Sin cuentas': '',
-          }),
+          _Grupo(
+            titulo: 'Datos personales',
+            icono: Icons.badge_outlined,
+            datos: {
+              'Fecha de nacimiento': _fecha.format(c.fechaNacimiento),
+              'Sexo': c.sexo.etiqueta,
+              'CURP': c.curp,
+              'RFC': c.rfc,
+              'Nacionalidad': c.nacionalidad,
+              'Estado civil': c.estadoCivil.etiqueta,
+            },
+          ),
+          _Grupo(
+            titulo: 'Contacto',
+            icono: Icons.contact_phone_outlined,
+            datos: {
+              'Correo': c.correo,
+              'Teléfono móvil': c.telefonoMovil,
+              if (c.telefonoAlternativo != null) 'Teléfono alternativo': c.telefonoAlternativo!,
+            },
+          ),
+          _Grupo(titulo: 'Domicilio', icono: Icons.home_outlined, datos: {'Dirección': c.domicilio.resumen}),
+          _Grupo(
+            titulo: 'Información laboral',
+            icono: Icons.work_outline,
+            datos: {
+              'Ocupación': c.ocupacion?.etiqueta ?? 'Sin especificar',
+              'Empresa': c.empresa ?? 'Sin especificar',
+              'Ingreso mensual': c.rangoIngresoMensual?.etiqueta ?? 'Sin especificar',
+            },
+          ),
+          _Grupo(
+            titulo: 'Cuentas',
+            icono: Icons.account_balance_wallet_outlined,
+            datos: {
+              for (final cuenta in detalle.cuentas)
+                cuenta.numeroCuenta: '${_moneda.format(cuenta.saldo)} · ${cuenta.activa ? 'Activa' : 'Inactiva'}',
+              if (detalle.cuentas.isEmpty) 'Sin cuentas': '',
+            },
+          ),
           // El saldo con el que el cliente compra solo lo asigna el ejecutivo
           if (widget.puedeCambiarEstatus && c.activo && cuentasActivas.isNotEmpty)
             AppButton(
@@ -192,15 +195,93 @@ class _ClienteDetallePageState extends State<ClienteDetallePage> {
   }
 }
 
+/// Encabezado del cliente: iniciales, nombre completo, correo y estatus.
+class _EncabezadoCliente extends StatelessWidget {
+  const _EncabezadoCliente({required this.cliente});
+
+  final Cliente cliente;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final c = tema.colorScheme;
+    final iniciales = [
+      cliente.nombre,
+      cliente.apellidoPaterno,
+    ].where((p) => p.isNotEmpty).map((p) => p[0].toUpperCase()).join();
+    final verde = AppColors.exitoPara(tema.brightness);
+    final (fondo, color, icono, estatus) = cliente.activo
+        ? (verde.withValues(alpha: 0.15), verde, Icons.check_circle, 'Activo')
+        : (c.errorContainer, c.onErrorContainer, Icons.block, 'De baja');
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: Container(
+                width: 60,
+                height: 60,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [c.primary, Color.lerp(c.primary, c.tertiary, 0.55)!],
+                  ),
+                ),
+                child: Text(iniciales, style: tema.textTheme.titleLarge?.copyWith(color: c.onPrimary)),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(header: true, child: Text(cliente.nombreCompleto, style: tema.textTheme.titleLarge)),
+                  const SizedBox(height: 2),
+                  Text(
+                    cliente.correo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tema.textTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
+                    decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(AppRadius.sm)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icono, size: 14, color: color),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(estatus, style: tema.textTheme.labelMedium?.copyWith(color: color)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Grupo de datos con titulo e icono. En pantallas anchas los datos van en dos columnas.
 class _Grupo extends StatelessWidget {
-  const _Grupo({required this.titulo, required this.datos});
+  const _Grupo({required this.titulo, required this.icono, required this.datos});
 
   final String titulo;
+  final IconData icono;
   final Map<String, String> datos;
 
   @override
   Widget build(BuildContext context) {
-    final texto = Theme.of(context).textTheme;
+    final tema = Theme.of(context);
+    final c = tema.colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Card(
@@ -209,19 +290,43 @@ class _Grupo extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(header: true, child: Text(titulo, style: texto.titleMedium)),
-              const SizedBox(height: AppSpacing.sm),
-              for (final dato in datos.entries)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                children: [
+                  Icon(icono, size: 20, color: c.primary),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: Semantics(header: true, child: Text(titulo, style: tema.textTheme.titleMedium))),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              LayoutBuilder(
+                builder: (context, restricciones) {
+                  final dosColumnas = restricciones.maxWidth >= 520;
+                  final ancho = dosColumnas ? (restricciones.maxWidth - AppSpacing.md) / 2 : restricciones.maxWidth;
+                  return Wrap(
+                    spacing: AppSpacing.md,
+                    runSpacing: AppSpacing.md,
                     children: [
-                      Text(dato.key, style: texto.labelMedium),
-                      if (dato.value.isNotEmpty) SelectableText(dato.value, style: texto.bodyLarge),
+                      for (final dato in datos.entries)
+                        SizedBox(
+                          width: ancho,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(dato.key, style: tema.textTheme.labelMedium?.copyWith(color: c.onSurfaceVariant)),
+                              if (dato.value.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                SelectableText(
+                                  dato.value,
+                                  style: tema.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                     ],
-                  ),
-                ),
+                  );
+                },
+              ),
             ],
           ),
         ),

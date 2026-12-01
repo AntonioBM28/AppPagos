@@ -6,6 +6,11 @@ abstract final class AppColors {
   static const Color exito = Color(0xFF1E7D45);
   static const Color advertencia = Color(0xFF9A6200);
 
+  /// Color principal en tema oscuro (turquesa de la marca) y el texto que va encima
+  /// (contraste mayor a 7:1).
+  static const Color primarioOscuro = Color(0xFF35C7DA);
+  static const Color sobrePrimarioOscuro = Color(0xFF00363D);
+
   /// En tema oscuro los tonos base no contrastan con el fondo; se usan versiones claras.
   static Color exitoPara(Brightness brillo) => brillo == Brightness.dark ? const Color(0xFF7DDCA0) : exito;
   static Color advertenciaPara(Brightness brillo) => brillo == Brightness.dark ? const Color(0xFFFFC266) : advertencia;
@@ -25,6 +30,9 @@ abstract final class AppSpacing {
 abstract final class AppRadius {
   static const double sm = 8;
   static const double md = 12;
+
+  /// Campos de texto y botones.
+  static const double campo = 14;
   static const double lg = 20;
 }
 
@@ -33,14 +41,25 @@ abstract final class AppSizes {
   /// Area tactil minima recomendada (WCAG / Material).
   static const double areaTactilMinima = 48;
 
+  /// Altura de los botones principales: mas comodos de tocar que el minimo.
+  static const double alturaBoton = 52;
+
   /// Ancho maximo del contenido en pantallas grandes, para que formularios y textos
   /// no se estiren de lado a lado.
   static const double anchoMaximoContenido = 720;
   static const double anchoMaximoFormulario = 440;
 }
 
-/// Duraciones de animacion.
+/// Duraciones de animacion (las de la guia de UI/UX de Flutter: escala al presionar
+/// 150-250 ms, desvanecer 200-300 ms, deslizar 250-350 ms).
 abstract final class AppDurations {
   static const Duration corta = Duration(milliseconds: 150);
   static const Duration media = Duration(milliseconds: 250);
+  static const Duration larga = Duration(milliseconds: 350);
+}
+
+/// Curvas de animacion: entrar desacelerando y salir acelerando se siente natural.
+abstract final class AppCurves {
+  static const Curve entrada = Curves.easeOutCubic;
+  static const Curve salida = Curves.easeInCubic;
 }

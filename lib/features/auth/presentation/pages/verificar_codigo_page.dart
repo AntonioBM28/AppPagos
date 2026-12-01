@@ -39,8 +39,7 @@ class _VerificarCodigoPageState extends State<VerificarCodigoPage> {
     await context.read<VerificacionCubit>().verificar(_codigo.text);
   }
 
-  static String _reloj(int segundos) =>
-      '${segundos ~/ 60}:${(segundos % 60).toString().padLeft(2, '0')}';
+  static String _reloj(int segundos) => '${segundos ~/ 60}:${(segundos % 60).toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
@@ -63,69 +62,71 @@ class _VerificarCodigoPageState extends State<VerificarCodigoPage> {
             builder: (context, estado) {
               final desafio = estado.desafio;
               final bloqueado = estado.debeReiniciar || estado.expirado;
-              return Form(
-                key: _formulario,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    EncabezadoAuth(
-                      icono: Icons.phonelink_lock_outlined,
-                      titulo: desafio.requiereVinculacion ? 'Vincula Google Authenticator' : 'Verifica que eres tú',
-                      subtitulo: desafio.requiereVinculacion
-                          ? 'Para proteger tu cuenta, cada vez que inicies sesión te pediremos un código '
-                              'de Google Authenticator.'
-                          : 'Abre Google Authenticator y escribe el código de 6 dígitos de PagosApp.',
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    if (desafio.requiereVinculacion) ...[
-                      VincularAutenticador(otpauthUri: desafio.otpauthUri!, claveManual: desafio.claveManual!),
-                      const SizedBox(height: AppSpacing.lg),
-                    ],
-                    if (estado.error != null) _Mensaje(texto: estado.error!),
-                    AppTextField(
-                      etiqueta: 'Código de Google Authenticator',
-                      controller: _codigo,
-                      icono: Icons.pin_outlined,
-                      teclado: TextInputType.number,
-                      accion: TextInputAction.done,
-                      autofill: const [AutofillHints.oneTimeCode],
-                      formatos: [FilteringTextInputFormatter.digitsOnly],
-                      longitudMaxima: ValidacionesAuth.longitudCodigo,
-                      habilitado: !estado.verificando && !bloqueado,
-                      validator: ValidacionesAuth.codigo,
-                      onSubmitted: (_) => _verificar(),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      estado.expirado
-                          ? 'Se terminó el tiempo. Inicia sesión de nuevo.'
-                          : 'Tienes ${_reloj(estado.segundosParaExpirar)} para escribir el código. '
-                              'El código cambia cada 30 segundos.',
-                      style: tema.textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    if (bloqueado)
-                      AppButton(
-                        texto: 'Iniciar sesión de nuevo',
-                        icono: Icons.login,
-                        expandir: true,
-                        onPressed: widget.onVolverAlLogin,
-                      )
-                    else
-                      AppButton(
-                        texto: desafio.requiereVinculacion ? 'Vincular y entrar' : 'Verificar',
-                        icono: Icons.verified_user_outlined,
-                        expandir: true,
-                        cargando: estado.verificando,
-                        onPressed: _verificar,
+              return PanelAuth(
+                child: Form(
+                  key: _formulario,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      EncabezadoAuth(
+                        icono: Icons.phonelink_lock_outlined,
+                        titulo: desafio.requiereVinculacion ? 'Vincula Google Authenticator' : 'Verifica que eres tú',
+                        subtitulo: desafio.requiereVinculacion
+                            ? 'Para proteger tu cuenta, cada vez que inicies sesión te pediremos un código '
+                                  'de Google Authenticator.'
+                            : 'Abre Google Authenticator y escribe el código de 6 dígitos de PagosApp.',
                       ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      'Nunca compartas tus códigos. Nadie de PagosApp te los pedirá.',
-                      style: tema.textTheme.bodySmall,
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+                      const SizedBox(height: AppSpacing.lg),
+                      if (desafio.requiereVinculacion) ...[
+                        VincularAutenticador(otpauthUri: desafio.otpauthUri!, claveManual: desafio.claveManual!),
+                        const SizedBox(height: AppSpacing.lg),
+                      ],
+                      if (estado.error != null) _Mensaje(texto: estado.error!),
+                      AppTextField(
+                        etiqueta: 'Código de Google Authenticator',
+                        controller: _codigo,
+                        icono: Icons.pin_outlined,
+                        teclado: TextInputType.number,
+                        accion: TextInputAction.done,
+                        autofill: const [AutofillHints.oneTimeCode],
+                        formatos: [FilteringTextInputFormatter.digitsOnly],
+                        longitudMaxima: ValidacionesAuth.longitudCodigo,
+                        habilitado: !estado.verificando && !bloqueado,
+                        validator: ValidacionesAuth.codigo,
+                        onSubmitted: (_) => _verificar(),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _Temporizador(
+                        expirado: estado.expirado,
+                        texto: estado.expirado
+                            ? 'Se terminó el tiempo. Inicia sesión de nuevo.'
+                            : 'Tienes ${_reloj(estado.segundosParaExpirar)} para escribir el código. '
+                                  'El código cambia cada 30 segundos.',
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      if (bloqueado)
+                        AppButton(
+                          texto: 'Iniciar sesión de nuevo',
+                          icono: Icons.login,
+                          expandir: true,
+                          onPressed: widget.onVolverAlLogin,
+                        )
+                      else
+                        AppButton(
+                          texto: desafio.requiereVinculacion ? 'Vincular y entrar' : 'Verificar',
+                          icono: Icons.verified_user_outlined,
+                          expandir: true,
+                          cargando: estado.verificando,
+                          onPressed: _verificar,
+                        ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        'Nunca compartas tus códigos. Nadie de PagosApp te los pedirá.',
+                        style: tema.textTheme.bodySmall,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
@@ -156,11 +157,42 @@ class _Mensaje extends StatelessWidget {
               children: [
                 Icon(Icons.error_outline, color: colores.onErrorContainer),
                 const SizedBox(width: AppSpacing.sm),
-                Expanded(child: Text(texto, style: TextStyle(color: colores.onErrorContainer))),
+                Expanded(
+                  child: Text(texto, style: TextStyle(color: colores.onErrorContainer)),
+                ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Tiempo restante para escribir el codigo; se pone en rojo cuando se termina.
+class _Temporizador extends StatelessWidget {
+  const _Temporizador({required this.expirado, required this.texto});
+
+  final bool expirado;
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final c = tema.colorScheme;
+    final (fondo, color) = expirado
+        ? (c.errorContainer, c.onErrorContainer)
+        : (c.surfaceContainerHighest.withValues(alpha: 0.5), c.onSurfaceVariant);
+    return AnimatedContainer(
+      duration: AppDurations.media,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(AppRadius.md)),
+      child: Row(
+        children: [
+          Icon(expirado ? Icons.timer_off_outlined : Icons.timer_outlined, size: 18, color: color),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(child: Text(texto, style: tema.textTheme.bodySmall?.copyWith(color: color))),
+        ],
       ),
     );
   }

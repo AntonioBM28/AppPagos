@@ -18,6 +18,18 @@ import '../historial_cubit.dart';
 final _moneda = NumberFormat.currency(locale: 'es_MX', symbol: r'$');
 final _fechaHora = DateFormat("d MMM y, HH:mm", 'es_MX');
 final _fechaCorta = DateFormat('dd/MM/yyyy');
+final _hora = DateFormat('HH:mm', 'es_MX');
+final _diaLargo = DateFormat("EEEE d 'de' MMMM", 'es_MX');
+
+/// Encabezado del grupo de un dia: "Hoy", "Ayer" o "Lunes 20 de noviembre".
+String _encabezadoDia(DateTime fecha, {DateTime? ahora}) {
+  final hoy = DateUtils.dateOnly(ahora ?? DateTime.now());
+  final dia = DateUtils.dateOnly(fecha);
+  if (dia == hoy) return 'Hoy';
+  if (dia == hoy.subtract(const Duration(days: 1))) return 'Ayer';
+  final texto = _diaLargo.format(fecha);
+  return '${texto[0].toUpperCase()}${texto.substring(1)}${dia.year == hoy.year ? '' : ' de ${dia.year}'}';
+}
 
 /// EJECUTIVO: "Operaciones", la bitacora de compras y pagos de todos los clientes.
 /// CLIENTE: "Mis compras", su propio historial. Ambos son de solo lectura.
@@ -54,13 +66,15 @@ class _HistorialPageState extends State<HistorialPage> {
     super.dispose();
   }
 
-  Future<void> _buscar() => _cubit.buscar(FiltroOperaciones(
-        nombreCliente: widget.esEjecutivo ? _cliente.text : null,
-        texto: _texto.text,
-        estado: _estado,
-        fechaDesde: _fechas?.start,
-        fechaHasta: _fechas?.end,
-      ));
+  Future<void> _buscar() => _cubit.buscar(
+    FiltroOperaciones(
+      nombreCliente: widget.esEjecutivo ? _cliente.text : null,
+      texto: _texto.text,
+      estado: _estado,
+      fechaDesde: _fechas?.start,
+      fechaHasta: _fechas?.end,
+    ),
+  );
 
   Future<void> _limpiar() {
     _cliente.clear();
@@ -103,7 +117,9 @@ class _HistorialPageState extends State<HistorialPage> {
           onRefresh: () => _cubit.buscar(),
           child: CustomScrollView(
             slivers: [
-              SliverToBoxAdapter(child: _centrado(Padding(padding: const EdgeInsets.all(AppSpacing.md), child: _filtros(estado)))),
+              SliverToBoxAdapter(
+                child: _centrado(Padding(padding: const EdgeInsets.all(AppSpacing.md), child: _filtros(estado))),
+              ),
               ..._resultados(estado),
             ],
           ),
@@ -113,11 +129,11 @@ class _HistorialPageState extends State<HistorialPage> {
   }
 
   Widget _centrado(Widget hijo) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppSizes.anchoMaximoContenido),
-          child: hijo,
-        ),
-      );
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppSizes.anchoMaximoContenido),
+      child: hijo,
+    ),
+  );
 
   Widget _filtros(HistorialState estado) {
     final busqueda = TextField(
@@ -145,33 +161,50 @@ class _HistorialPageState extends State<HistorialPage> {
               TextField(
                 controller: _texto,
                 inputFormatters: Formateadores.textoSeguro(60),
-                decoration: const InputDecoration(labelText: 'Producto o servicio', prefixIcon: Icon(Icons.storefront_outlined)),
+                decoration: const InputDecoration(
+                  labelText: 'Producto o servicio',
+                  prefixIcon: Icon(Icons.storefront_outlined),
+                ),
               ),
             ],
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton.icon(
               onPressed: _elegirFechas,
               icon: const Icon(Icons.date_range_outlined),
-              label: Text(_fechas == null
-                  ? 'Cualquier fecha'
-                  : '${_fechaCorta.format(_fechas!.start)} – ${_fechaCorta.format(_fechas!.end)}'),
+              label: Text(
+                _fechas == null
+                    ? 'Cualquier fecha'
+                    : '${_fechaCorta.format(_fechas!.start)} – ${_fechaCorta.format(_fechas!.end)}',
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
               children: [
-                ChoiceChip(label: const Text('Todas'), selected: _estado == null, onSelected: (_) => setState(() => _estado = null)),
+                ChoiceChip(
+                  label: const Text('Todas'),
+                  selected: _estado == null,
+                  onSelected: (_) => setState(() => _estado = null),
+                ),
                 for (final e in EstadoOperacion.filtrables)
-                  ChoiceChip(label: Text(e.etiqueta), selected: _estado == e, onSelected: (_) => setState(() => _estado = e)),
+                  ChoiceChip(
+                    label: Text(e.etiqueta),
+                    selected: _estado == e,
+                    onSelected: (_) => setState(() => _estado = e),
+                  ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
             Row(
               children: [
-                Expanded(child: AppButton(texto: 'Limpiar', variante: AppButtonVariante.texto, onPressed: _limpiar)),
+                Expanded(
+                  child: AppButton(texto: 'Limpiar', variante: AppButtonVariante.texto, onPressed: _limpiar),
+                ),
                 const SizedBox(width: AppSpacing.sm),
-                Expanded(child: AppButton(texto: 'Buscar', icono: Icons.search, cargando: estado.cargando, onPressed: _buscar)),
+                Expanded(
+                  child: AppButton(texto: 'Buscar', icono: Icons.search, cargando: estado.cargando, onPressed: _buscar),
+                ),
               ],
             ),
           ],
@@ -185,7 +218,12 @@ class _HistorialPageState extends State<HistorialPage> {
       return const [SliverFillRemaining(hasScrollBody: false, child: LoadingView(mensaje: 'Cargando operaciones'))];
     }
     if (estado.error != null && estado.operaciones.isEmpty) {
-      return [SliverFillRemaining(hasScrollBody: false, child: ErrorView(mensaje: estado.error!, onReintentar: _buscar))];
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: ErrorView(mensaje: estado.error!, onReintentar: _buscar),
+        ),
+      ];
     }
     if (estado.operaciones.isEmpty) {
       return [
@@ -197,18 +235,20 @@ class _HistorialPageState extends State<HistorialPage> {
             mensaje: estado.filtro.tieneCriterios
                 ? 'Ninguna operación coincide con los filtros.'
                 : widget.esEjecutivo
-                    ? 'Los clientes todavía no han realizado compras.'
-                    : 'Aquí verás tus compras y pagos de servicios.',
+                ? 'Los clientes todavía no han realizado compras.'
+                : 'Aquí verás tus compras y pagos de servicios.',
           ),
         ),
       ];
     }
     return [
       SliverToBoxAdapter(
-        child: _centrado(Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Text('${estado.total} operación(es)', style: Theme.of(context).textTheme.labelLarge),
-        )),
+        child: _centrado(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: Text('${estado.total} operación(es)', style: Theme.of(context).textTheme.titleSmall),
+          ),
+        ),
       ),
       SliverList.builder(
         itemCount: estado.operaciones.length + 1,
@@ -229,19 +269,42 @@ class _HistorialPageState extends State<HistorialPage> {
             );
           }
           final operacion = estado.operaciones[i];
-          return _centrado(Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
-            child: _TarjetaOperacion(
-              operacion: operacion,
-              mostrarCliente: widget.esEjecutivo,
-              onTap: () => unawaited(showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                showDragHandle: true,
-                builder: (_) => _DetalleOperacion(operacion: operacion, mostrarCliente: widget.esEjecutivo),
-              )),
+          // Las operaciones vienen de la mas reciente a la mas antigua: se agrupan por dia
+          final nuevoDia = i == 0 || !DateUtils.isSameDay(estado.operaciones[i - 1].fecha, operacion.fecha);
+          return _centrado(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (nuevoDia)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.xs, AppSpacing.md, 0, AppSpacing.sm),
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          _encabezadoDia(operacion.fecha),
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(color: Theme.of(context).colorScheme.primary),
+                        ),
+                      ),
+                    ),
+                  _TarjetaOperacion(
+                    operacion: operacion,
+                    mostrarCliente: widget.esEjecutivo,
+                    onTap: () => unawaited(
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        showDragHandle: true,
+                        builder: (_) => _DetalleOperacion(operacion: operacion, mostrarCliente: widget.esEjecutivo),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ));
+          );
         },
       ),
     ];
@@ -256,15 +319,25 @@ class _EtiquetaEstado extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colores = Theme.of(context).colorScheme;
-    final (fondo, texto) = switch (estado) {
-      EstadoOperacion.aprobada => (colores.primaryContainer, colores.onPrimaryContainer),
-      EstadoOperacion.rechazada => (colores.errorContainer, colores.onErrorContainer),
-      _ => (colores.tertiaryContainer, colores.onTertiaryContainer),
+    final (fondo, texto, icono) = switch (estado) {
+      EstadoOperacion.aprobada => (colores.primaryContainer, colores.onPrimaryContainer, Icons.check_circle_outline),
+      EstadoOperacion.rechazada => (colores.errorContainer, colores.onErrorContainer, Icons.highlight_off),
+      _ => (colores.tertiaryContainer, colores.onTertiaryContainer, Icons.schedule),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm - 2, vertical: 2),
       decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(AppRadius.sm)),
-      child: Text(estado.etiqueta, style: TextStyle(color: texto, fontSize: 12)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icono, size: 13, color: texto),
+          const SizedBox(width: 3),
+          Text(
+            estado.etiqueta,
+            style: TextStyle(color: texto, fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -282,24 +355,39 @@ class _TarjetaOperacion extends StatelessWidget {
     final o = operacion;
     final lineas = [
       if (mostrarCliente && o.nombreCliente != null) o.nombreCliente!,
-      [o.servicio, _fechaHora.format(o.fecha)].whereType<String>().join(' · '),
+      // La fecha ya esta en el encabezado del dia: aqui basta la hora
+      [o.servicio, _hora.format(o.fecha)].whereType<String>().join(' · '),
     ];
     return Card(
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         onTap: onTap,
-        leading: SizedBox.square(dimension: 44, child: ImagenServicio(url: o.imagenUrl, tamano: 44)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+        leading: Container(
+          width: 48,
+          height: 48,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: tema.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: ImagenServicio(url: o.imagenUrl, tamano: 36),
+        ),
         title: Text(o.titulo, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(lineas.join('\n'), maxLines: 2, overflow: TextOverflow.ellipsis),
         isThreeLine: lineas.length > 1,
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(_moneda.format(o.monto), style: tema.textTheme.titleSmall),
-            const SizedBox(height: AppSpacing.xs),
-            _EtiquetaEstado(estado: o.estado),
-          ],
+        // Con la letra agrandada se reduce para no salirse del renglon
+        trailing: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(_moneda.format(o.monto), style: tema.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: AppSpacing.xs),
+              _EtiquetaEstado(estado: o.estado),
+            ],
+          ),
         ),
       ),
     );
@@ -337,7 +425,10 @@ class _DetalleOperacion extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             Text(o.titulo, style: tema.textTheme.titleLarge),
             const SizedBox(height: AppSpacing.sm),
-            Align(alignment: Alignment.centerLeft, child: _EtiquetaEstado(estado: o.estado)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _EtiquetaEstado(estado: o.estado),
+            ),
             const SizedBox(height: AppSpacing.md),
             for (final dato in datos.entries)
               if (dato.value != null && dato.value!.isNotEmpty)
@@ -357,13 +448,15 @@ class _DetalleOperacion extends StatelessWidget {
               icono: Icons.receipt_long_outlined,
               variante: AppButtonVariante.secundario,
               expandir: true,
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                fullscreenDialog: true,
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('Comprobante')),
-                  body: ContenidoCentrado(child: TicketView(ticket: Ticket.deOperacion(o))),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  fullscreenDialog: true,
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('Comprobante')),
+                    body: ContenidoCentrado(child: TicketView(ticket: Ticket.deOperacion(o))),
+                  ),
                 ),
-              )),
+              ),
             ),
           ],
         ),

@@ -82,7 +82,7 @@ class _LoginPageState extends State<LoginPage> {
         ? ''
         : ' desde el ${DateFormat("d 'de' MMMM 'a las' H:mm", 'es_MX').format(sesion.iniciadaEn!)}';
     return 'Tu cuenta está abierta en $dispositivo$desde. Solo puedes tener una sesión a la vez.\n\n'
-        'Si continúas, esa sesión se cerrará cuando confirmes el código que te enviaremos por correo.';
+        'Si continúas, esa sesión se cerrará cuando confirmes el código de Google Authenticator.';
   }
 
   @override
@@ -97,74 +97,76 @@ class _LoginPageState extends State<LoginPage> {
             listener: _escuchar,
             builder: (context, estado) {
               final enviando = estado is LoginEnviando;
-              return Form(
-                key: _formulario,
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const EncabezadoAuth(
-                        icono: Icons.lock_outline,
-                        titulo: 'Inicia sesión',
-                        subtitulo: 'Usa tu correo y contraseña. Después te enviaremos un código para confirmar que eres tú.',
-                      ),
-                      if (widget.avisoCierre != null) ...[
-                        const SizedBox(height: AppSpacing.lg),
-                        _AvisoCierre(mensaje: widget.avisoCierre!),
-                      ],
-                      const SizedBox(height: AppSpacing.lg),
-                      AppTextField(
-                        etiqueta: 'Correo electrónico',
-                        controller: _correo,
-                        icono: Icons.alternate_email,
-                        teclado: TextInputType.emailAddress,
-                        accion: TextInputAction.next,
-                        autofill: const [AutofillHints.email, AutofillHints.username],
-                        longitudMaxima: 100,
-                        habilitado: !enviando,
-                        validator: ValidacionesAuth.correo,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      AppTextField(
-                        etiqueta: 'Contraseña',
-                        controller: _password,
-                        icono: Icons.key_outlined,
-                        esContrasena: true,
-                        accion: TextInputAction.done,
-                        autofill: const [AutofillHints.password],
-                        longitudMaxima: 72,
-                        habilitado: !enviando,
-                        validator: ValidacionesAuth.password,
-                        onSubmitted: (_) => _enviar(),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      AppButton(
-                        texto: 'Continuar',
-                        icono: Icons.arrow_forward,
-                        expandir: true,
-                        cargando: enviando,
-                        onPressed: _enviar,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        'Por seguridad, solo puedes tener una sesión abierta a la vez.',
-                        style: texto.bodySmall,
-                        textAlign: TextAlign.center,
-                      ),
-                      if (widget.onCrearCuenta != null) ...[
-                        const SizedBox(height: AppSpacing.lg),
-                        const Divider(),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text('¿Todavía no tienes cuenta?', style: texto.bodyMedium, textAlign: TextAlign.center),
-                        AppButton(
-                          texto: 'Crear una cuenta',
-                          icono: Icons.person_add_alt_1_outlined,
-                          variante: AppButtonVariante.secundario,
-                          expandir: true,
-                          onPressed: enviando ? null : widget.onCrearCuenta,
+              return PanelAuth(
+                child: Form(
+                  key: _formulario,
+                  child: AutofillGroup(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const EncabezadoAuth(
+                          icono: Icons.lock_outline,
+                          titulo: 'Inicia sesión',
+                          subtitulo: 'Usa tu correo y contraseña. Después te pediremos el código de Google Authenticator para confirmar que eres tú.',
                         ),
+                        if (widget.avisoCierre != null) ...[
+                          const SizedBox(height: AppSpacing.lg),
+                          _AvisoCierre(mensaje: widget.avisoCierre!),
+                        ],
+                        const SizedBox(height: AppSpacing.lg),
+                        AppTextField(
+                          etiqueta: 'Correo electrónico',
+                          controller: _correo,
+                          icono: Icons.alternate_email,
+                          teclado: TextInputType.emailAddress,
+                          accion: TextInputAction.next,
+                          autofill: const [AutofillHints.email, AutofillHints.username],
+                          longitudMaxima: 100,
+                          habilitado: !enviando,
+                          validator: ValidacionesAuth.correo,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppTextField(
+                          etiqueta: 'Contraseña',
+                          controller: _password,
+                          icono: Icons.key_outlined,
+                          esContrasena: true,
+                          accion: TextInputAction.done,
+                          autofill: const [AutofillHints.password],
+                          longitudMaxima: 72,
+                          habilitado: !enviando,
+                          validator: ValidacionesAuth.password,
+                          onSubmitted: (_) => _enviar(),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        AppButton(
+                          texto: 'Continuar',
+                          icono: Icons.arrow_forward,
+                          expandir: true,
+                          cargando: enviando,
+                          onPressed: _enviar,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          'Por seguridad, solo puedes tener una sesión abierta a la vez.',
+                          style: texto.bodySmall,
+                          textAlign: TextAlign.center,
+                        ),
+                        if (widget.onCrearCuenta != null) ...[
+                          const SizedBox(height: AppSpacing.lg),
+                          const Divider(),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text('¿Todavía no tienes cuenta?', style: texto.bodyMedium, textAlign: TextAlign.center),
+                          AppButton(
+                            texto: 'Crear una cuenta',
+                            icono: Icons.person_add_alt_1_outlined,
+                            variante: AppButtonVariante.secundario,
+                            expandir: true,
+                            onPressed: enviando ? null : widget.onCrearCuenta,
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               );
