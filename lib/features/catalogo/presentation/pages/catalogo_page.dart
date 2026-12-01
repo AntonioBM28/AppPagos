@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -204,26 +205,41 @@ class _CatalogoPageState extends State<CatalogoPage> {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             child: Row(
               children: [
-                Expanded(child: Text('${estado.total} producto(s)', style: Theme.of(context).textTheme.labelLarge)),
-                Text(estado.filtro.orden.etiqueta, style: Theme.of(context).textTheme.labelMedium),
+                Expanded(child: Text('${estado.total} producto(s)', style: Theme.of(context).textTheme.titleSmall)),
+                Icon(Icons.sort, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  estado.filtro.orden.etiqueta,
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
               ],
             ),
           ),
         ),
       ),
-      SliverPadding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        sliver: SliverGrid.builder(
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 240,
-            mainAxisExtent: 250,
-            crossAxisSpacing: AppSpacing.sm,
-            mainAxisSpacing: AppSpacing.sm,
-          ),
-          itemCount: estado.productos.length,
-          itemBuilder: (context, i) =>
-              _TarjetaProducto(producto: estado.productos[i], onTap: () => _verProducto(estado.productos[i])),
-        ),
+      // En pantallas anchas la cuadricula se alinea con la busqueda (mismo ancho maximo)
+      SliverLayoutBuilder(
+        builder: (context, restricciones) {
+          final lateral = math.max(
+            AppSpacing.md,
+            (restricciones.crossAxisExtent - AppSizes.anchoMaximoContenido) / 2 + AppSpacing.md,
+          );
+          return SliverPadding(
+            padding: EdgeInsets.fromLTRB(lateral, AppSpacing.md, lateral, AppSpacing.md),
+            sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 240,
+                mainAxisExtent: 244,
+                crossAxisSpacing: AppSpacing.md,
+                mainAxisSpacing: AppSpacing.md,
+              ),
+              itemCount: estado.productos.length,
+              itemBuilder: (context, i) =>
+                  _TarjetaProducto(producto: estado.productos[i], onTap: () => _verProducto(estado.productos[i])),
+            ),
+          );
+        },
       ),
       SliverToBoxAdapter(
         child: Padding(
@@ -253,6 +269,7 @@ class _TarjetaProducto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
+    final c = tema.colorScheme;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -260,15 +277,26 @@ class _TarjetaProducto extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // El logotipo del servicio sobre un fondo suave con el color de la marca
             Container(
-              height: 110,
-              color: tema.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+              height: 108,
               padding: const EdgeInsets.all(AppSpacing.md),
-              child: ImagenServicio(url: producto.imagenUrl, tamano: 80),
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  radius: 1.1,
+                  colors: [c.primary.withValues(alpha: 0.10), c.surfaceContainerHighest.withValues(alpha: 0.35)],
+                ),
+              ),
+              child: ImagenServicio(url: producto.imagenUrl, tamano: 72),
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.sm),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.sm + 4,
+                  AppSpacing.sm + 4,
+                  AppSpacing.sm + 4,
+                  AppSpacing.sm,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -276,18 +304,30 @@ class _TarjetaProducto extends StatelessWidget {
                       producto.servicio,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: tema.textTheme.labelMedium?.copyWith(color: tema.colorScheme.primary),
+                      style: tema.textTheme.labelMedium?.copyWith(color: c.primary, fontWeight: FontWeight.w600),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
+                    const SizedBox(height: 2),
                     Expanded(
                       child: Text(
                         producto.nombre,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: tema.textTheme.bodyMedium,
+                        style: tema.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
                       ),
                     ),
-                    Text(_precio(producto), style: tema.textTheme.titleMedium),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _precio(producto),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tema.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, size: 20, color: c.onSurfaceVariant),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -308,6 +348,7 @@ class _DetalleProducto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
+    final c = tema.colorScheme;
     final datos = <String, String>{
       'Servicio': producto.servicio,
       'Precio': _precio(producto),
@@ -315,32 +356,103 @@ class _DetalleProducto extends StatelessWidget {
       'Clave del servicio': '${producto.idServicio}',
       if (producto.tipoReferencia != null) 'Tipo de referencia': producto.tipoReferencia!.toUpperCase(),
     };
+    final entradas = datos.entries.toList();
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(height: 120, child: ImagenServicio(url: producto.imagenUrl, tamano: 120)),
+            Row(
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: c.surfaceContainerHighest.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  ),
+                  child: ImagenServicio(url: producto.imagenUrl, tamano: 56),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(producto.servicio, style: tema.textTheme.labelLarge?.copyWith(color: c.primary)),
+                      const SizedBox(height: 2),
+                      Text(producto.nombre, style: tema.textTheme.titleLarge),
+                    ],
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.md),
-            Text(producto.nombre, style: tema.textTheme.titleLarge),
+            Text(_precio(producto), style: tema.textTheme.headlineMedium?.copyWith(color: c.onSurface)),
             const SizedBox(height: AppSpacing.md),
-            for (final dato in datos.entries)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            Card(
+              child: Column(
+                children: [
+                  for (var i = 0; i < entradas.length; i++) ...[
+                    if (i > 0) const Divider(height: 1, indent: AppSpacing.md, endIndent: AppSpacing.md),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm + 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              entradas[i].key,
+                              style: tema.textTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+                            ),
+                          ),
+                          Expanded(
+                            child: SelectableText(
+                              entradas[i].value,
+                              textAlign: TextAlign.end,
+                              style: tema.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (producto.leyenda != null && producto.leyenda!.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: c.secondaryContainer.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: Text(dato.key, style: tema.textTheme.labelLarge)),
-                    Expanded(child: SelectableText(dato.value, textAlign: TextAlign.end)),
+                    Icon(Icons.info_outline, size: 20, color: c.onSecondaryContainer),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Información',
+                            style: tema.textTheme.labelLarge?.copyWith(color: c.onSecondaryContainer),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            producto.leyenda!,
+                            style: tema.textTheme.bodyMedium?.copyWith(color: c.onSecondaryContainer),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-            if (producto.leyenda != null && producto.leyenda!.isNotEmpty) ...[
-              const Divider(height: AppSpacing.lg),
-              Text('Información', style: tema.textTheme.labelLarge),
-              const SizedBox(height: AppSpacing.xs),
-              Text(producto.leyenda!, style: tema.textTheme.bodyMedium),
             ],
             if (onComprar != null) ...[
               const SizedBox(height: AppSpacing.lg),

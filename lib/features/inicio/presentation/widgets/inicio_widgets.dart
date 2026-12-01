@@ -125,7 +125,11 @@ class TarjetaSaldo extends StatelessWidget {
                   children: [
                     Expanded(
                       child: FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: c.onPrimary, foregroundColor: c.primary),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: c.onPrimary,
+                          foregroundColor: c.primary,
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                        ),
                         onPressed: onComprar,
                         icon: const Icon(Icons.shopping_bag_outlined),
                         label: const Text('Comprar'),
@@ -135,12 +139,13 @@ class TarjetaSaldo extends StatelessWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                           foregroundColor: c.onPrimary,
                           side: BorderSide(color: c.onPrimary.withValues(alpha: 0.6)),
                         ),
                         onPressed: onVerCompras,
                         icon: const Icon(Icons.receipt_long_outlined),
-                        label: const Text('Mis compras'),
+                        label: const Text('Mis compras', maxLines: 1, softWrap: false, overflow: TextOverflow.fade),
                       ),
                     ),
                   ],

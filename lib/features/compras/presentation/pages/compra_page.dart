@@ -41,13 +41,13 @@ class _CompraPageState extends State<CompraPage> {
   }
 
   String _titulo(PasoCompra paso) => switch (paso) {
-        PasoCompra.captura => widget.producto.precioFijo ? 'Comprar' : 'Pagar servicio',
-        PasoCompra.crearNip => 'Crea tu NIP',
-        PasoCompra.nip => 'Confirma con tu NIP',
-        PasoCompra.codigo => 'Autoriza la operación',
-        PasoCompra.procesando => 'Procesando',
-        PasoCompra.ticket => 'Comprobante',
-      };
+    PasoCompra.captura => widget.producto.precioFijo ? 'Comprar' : 'Pagar servicio',
+    PasoCompra.crearNip => 'Crea tu NIP',
+    PasoCompra.nip => 'Confirma con tu NIP',
+    PasoCompra.codigo => 'Autoriza la operación',
+    PasoCompra.procesando => 'Procesando',
+    PasoCompra.ticket => 'Comprobante',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -59,10 +59,7 @@ class _CompraPageState extends State<CompraPage> {
         return PopScope(
           canPop: !bloqueado,
           child: Scaffold(
-            appBar: AppBar(
-              title: Text(_titulo(estado.paso)),
-              automaticallyImplyLeading: !bloqueado,
-            ),
+            appBar: AppBar(title: Text(_titulo(estado.paso)), automaticallyImplyLeading: !bloqueado),
             body: ContenidoCentrado(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 250),
@@ -94,7 +91,8 @@ class _CompraPageState extends State<CompraPage> {
           error: estado.error,
           ocupado: estado.ocupado,
           onCrear: cubit.crearNip,
-          explicacion: 'Para tu seguridad, antes de tu primera compra crea un NIP de 4 dígitos. '
+          explicacion:
+              'Para tu seguridad, antes de tu primera compra crea un NIP de 4 dígitos. '
               'Lo usarás para confirmar cada operación.',
         );
       case PasoCompra.nip:
@@ -192,9 +190,8 @@ class _CapturaState extends State<_Captura> {
   late final _monto = TextEditingController(
     text: widget.inicial == null || widget.producto.precioFijo ? '' : widget.inicial!.monto.toStringAsFixed(2),
   );
-  late CuentaResumen? _cuenta = widget.cuentas
-          .where((c) => c.numeroCuenta == widget.inicial?.numeroCuenta)
-          .firstOrNull ??
+  late CuentaResumen? _cuenta =
+      widget.cuentas.where((c) => c.numeroCuenta == widget.inicial?.numeroCuenta).firstOrNull ??
       widget.cuentas.firstOrNull;
 
   Producto get p => widget.producto;
@@ -207,8 +204,7 @@ class _CapturaState extends State<_Captura> {
     super.dispose();
   }
 
-  double? get _montoCapturado =>
-      p.precioFijo ? p.precio : double.tryParse(_monto.text.replaceAll(',', '').trim());
+  double? get _montoCapturado => p.precioFijo ? p.precio : double.tryParse(_monto.text.replaceAll(',', '').trim());
 
   String? _validarMonto(String? _) {
     final monto = _montoCapturado;
@@ -236,14 +232,16 @@ class _CapturaState extends State<_Captura> {
       if (!saldoValido) setState(() {});
       return;
     }
-    widget.onContinuar(SolicitudCompra(
-      numeroCuenta: _cuenta!.numeroCuenta,
-      idServicio: p.idServicio,
-      idProducto: p.idProducto,
-      monto: _montoCapturado!,
-      destino: p.pideDestino ? _destino.text.trim() : null,
-      referencia: p.pideDestino ? null : _referencia.text.trim(),
-    ));
+    widget.onContinuar(
+      SolicitudCompra(
+        numeroCuenta: _cuenta!.numeroCuenta,
+        idServicio: p.idServicio,
+        idProducto: p.idProducto,
+        monto: _montoCapturado!,
+        destino: p.pideDestino ? _destino.text.trim() : null,
+        referencia: p.pideDestino ? null : _referencia.text.trim(),
+      ),
+    );
   }
 
   @override
@@ -275,7 +273,16 @@ class _CapturaState extends State<_Captura> {
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
                 children: [
-                  SizedBox.square(dimension: 64, child: ImagenServicio(url: p.imagenUrl, tamano: 64)),
+                  Container(
+                    width: 64,
+                    height: 64,
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: tema.colorScheme.primary.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: ImagenServicio(url: p.imagenUrl, tamano: 48),
+                  ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
@@ -283,7 +290,10 @@ class _CapturaState extends State<_Captura> {
                       children: [
                         Text(p.servicio, style: tema.textTheme.labelMedium?.copyWith(color: tema.colorScheme.primary)),
                         Text(p.nombre, style: tema.textTheme.titleMedium),
-                        if (p.precioFijo) Text(_moneda.format(p.precio), style: tema.textTheme.titleLarge),
+                        if (p.precioFijo) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(_moneda.format(p.precio), style: tema.textTheme.headlineSmall),
+                        ],
                       ],
                     ),
                   ),
@@ -291,27 +301,40 @@ class _CapturaState extends State<_Captura> {
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.lg),
+          const _EtiquetaSeccion(texto: 'Pagas con'),
           if (widget.cuentas.length > 1)
             DropdownButtonFormField<CuentaResumen>(
               initialValue: _cuenta,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Cuenta de cargo', prefixIcon: Icon(Icons.account_balance_wallet_outlined)),
+              decoration: const InputDecoration(
+                labelText: 'Cuenta de cargo',
+                prefixIcon: Icon(Icons.account_balance_wallet_outlined),
+              ),
               items: [
                 for (final c in widget.cuentas)
-                  DropdownMenuItem(value: c, child: Text('${Ticket.enmascararCuenta(c.numeroCuenta)} · ${_moneda.format(c.saldo)}')),
+                  DropdownMenuItem(
+                    value: c,
+                    child: Text('${Ticket.enmascararCuenta(c.numeroCuenta)} · ${_moneda.format(c.saldo)}'),
+                  ),
               ],
               onChanged: (c) => setState(() => _cuenta = c),
             )
           else
             Card(
               child: ListTile(
-                leading: const Icon(Icons.account_balance_wallet_outlined),
+                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                leading: CircleAvatar(
+                  backgroundColor: tema.colorScheme.primaryContainer,
+                  foregroundColor: tema.colorScheme.onPrimaryContainer,
+                  child: const Icon(Icons.account_balance_wallet_outlined),
+                ),
                 title: Text('Cuenta ${Ticket.enmascararCuenta(_cuenta!.numeroCuenta)}'),
                 subtitle: Text('Saldo disponible: ${_moneda.format(_cuenta!.saldo)}'),
               ),
             ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.lg),
+          const _EtiquetaSeccion(texto: 'Datos del pago'),
           if (p.pideDestino)
             TextFormField(
               controller: _destino,
@@ -333,7 +356,8 @@ class _CapturaState extends State<_Captura> {
                 prefixIcon: const Icon(Icons.receipt_long_outlined),
                 helperText: 'Viene impresa en tu recibo',
               ),
-              validator: (v) => p.pideReferencia && (v ?? '').trim().isEmpty ? 'Escribe la referencia de tu recibo' : null,
+              validator: (v) =>
+                  p.pideReferencia && (v ?? '').trim().isEmpty ? 'Escribe la referencia de tu recibo' : null,
             ),
           if (!p.precioFijo) ...[
             const SizedBox(height: AppSpacing.md),
@@ -350,12 +374,49 @@ class _CapturaState extends State<_Captura> {
             ),
           ],
           if (saldoInsuficiente != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(saldoInsuficiente, style: TextStyle(color: tema.colorScheme.error)),
+            const SizedBox(height: AppSpacing.md),
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: tema.colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.account_balance_wallet_outlined, color: tema.colorScheme.onErrorContainer),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(saldoInsuficiente, style: TextStyle(color: tema.colorScheme.onErrorContainer)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
           const SizedBox(height: AppSpacing.lg),
           AppButton(texto: 'Continuar', icono: Icons.arrow_forward, expandir: true, onPressed: _continuar),
         ],
+      ),
+    );
+  }
+}
+
+/// Titulo pequeno que agrupa los campos de la compra.
+class _EtiquetaSeccion extends StatelessWidget {
+  const _EtiquetaSeccion({required this.texto});
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(left: AppSpacing.xs, bottom: AppSpacing.sm),
+      child: Semantics(
+        header: true,
+        child: Text(texto, style: tema.textTheme.titleSmall?.copyWith(color: tema.colorScheme.onSurfaceVariant)),
       ),
     );
   }

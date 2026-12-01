@@ -40,6 +40,14 @@ class AppButton extends StatefulWidget {
 class _AppButtonState extends State<AppButton> {
   bool _ejecutando = false;
 
+  /// Micro-interaccion: mientras el dedo esta sobre el boton se encoge un poco (150 ms), asi
+  /// el usuario siente que su toque se registro.
+  bool _presionado = false;
+
+  void _presionar(bool valor) {
+    if (_presionado != valor && mounted) setState(() => _presionado = valor);
+  }
+
   bool get _ocupado => widget.cargando || _ejecutando;
 
   Future<void> _alPresionar() async {
@@ -75,7 +83,17 @@ class _AppButtonState extends State<AppButton> {
       enabled: habilitado,
       label: _ocupado ? '${widget.texto}, procesando' : widget.texto,
       excludeSemantics: true,
-      child: widget.expandir ? SizedBox(width: double.infinity, child: boton) : boton,
+      child: Listener(
+        onPointerDown: habilitado ? (_) => _presionar(true) : null,
+        onPointerUp: (_) => _presionar(false),
+        onPointerCancel: (_) => _presionar(false),
+        child: AnimatedScale(
+          scale: _presionado && habilitado ? 0.97 : 1,
+          duration: AppDurations.corta,
+          curve: AppCurves.entrada,
+          child: widget.expandir ? SizedBox(width: double.infinity, child: boton) : boton,
+        ),
+      ),
     );
   }
 
