@@ -37,8 +37,7 @@ void main() {
 
   Finder campo(String etiqueta) => find.widgetWithText(TextFormField, etiqueta);
 
-  String texto(WidgetTester tester, String etiqueta) =>
-      tester.widget<TextFormField>(campo(etiqueta)).controller!.text;
+  String texto(WidgetTester tester, String etiqueta) => tester.widget<TextFormField>(campo(etiqueta)).controller!.text;
 
   Future<void> elegir(WidgetTester tester, String desplegable, String opcion) async {
     await tester.tap(find.text(desplegable).first);
@@ -46,6 +45,79 @@ void main() {
     await tester.tap(find.text(opcion).last);
     await tester.pumpAndSettle();
   }
+
+  /// Llena el paso 1 con datos validos y avanza a Contacto.
+  Future<void> irAContacto(WidgetTester tester) async {
+    await tester.enterText(campo('Nombre'), 'Pedro');
+    await tester.enterText(campo('Apellido paterno'), 'Ramírez');
+    await tester.enterText(campo('Apellido materno'), 'Ortega');
+    await elegir(tester, 'Sexo', 'Hombre');
+    await elegir(tester, 'Estado de nacimiento', 'Aguascalientes');
+    await elegir(tester, 'Estado civil', 'Soltero(a)');
+    await tester.tap(campo('Fecha de nacimiento'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Siguiente'));
+    await tester.pumpAndSettle();
+  }
+
+  group('Pasos', () {
+    testWidgets('Siguiente no avanza si faltan datos y solo marca los del paso actual', (tester) async {
+      await abrirFormulario(tester);
+      await tester.enterText(campo('Nombre'), 'Jose');
+
+      await tester.tap(find.text('Siguiente'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('El apellido paterno es obligatorio'), findsOneWidget);
+      expect(find.text('El sexo es obligatorio'), findsOneWidget);
+      expect(find.text('La fecha de nacimiento es obligatoria'), findsOneWidget);
+      expect(find.text('Revisa los campos marcados en rojo'), findsOneWidget);
+      // Sigue en el paso 1: los campos de contacto no estan en pantalla
+      expect(campo('Correo electrónico'), findsNothing);
+    });
+
+    testWidgets('con el paso completo avanza a Contacto y puede regresar sin perder lo capturado', (tester) async {
+      await abrirFormulario(tester);
+
+      await irAContacto(tester);
+      expect(campo('Correo electrónico'), findsOneWidget);
+      expect(campo('Nombre'), findsNothing);
+      expect(find.text('Contacto'), findsWidgets);
+
+      await tester.tap(find.text('Anterior'));
+      await tester.pumpAndSettle();
+      expect(texto(tester, 'Nombre'), 'Pedro');
+      expect(texto(tester, 'CURP'), hasLength(18));
+    });
+  });
+
+  group('Retroalimentacion por campo', () {
+    testWidgets('al salir de un campo bien llenado lo marca con palomita', (tester) async {
+      await abrirFormulario(tester);
+
+      await tester.enterText(campo('Nombre'), 'Jose');
+      await tester.pump();
+      expect(find.byIcon(Icons.check_circle), findsNothing, reason: 'todavia no sale del campo');
+
+      await tester.tap(campo('Apellido paterno'));
+      await tester.pump();
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    });
+
+    testWidgets('avisa por que no se escribio un caracter no permitido', (tester) async {
+      await abrirFormulario(tester);
+
+      await tester.enterText(campo('Nombre'), 'Jo5');
+      await tester.pump();
+
+      expect(texto(tester, 'Nombre'), 'Jo');
+      expect(find.textContaining('Solo se permiten letras'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.textContaining('Solo se permiten letras'), findsNothing, reason: 'el aviso es temporal');
+    });
+  });
 
   group('Nombres', () {
     testWidgets('solo aceptan letras y un espacio entre palabras, hasta 50 caracteres', (tester) async {
@@ -68,7 +140,7 @@ void main() {
       await tester.enterText(campo('Nombre'), 'Jose');
       await tester.pump();
       expect(find.text('El apellido paterno es obligatorio'), findsNothing);
-      expect(find.text('Sexo es obligatorio'), findsNothing);
+      expect(find.text('El sexo es obligatorio'), findsNothing);
 
       // Pasa por el apellido paterno sin escribir y sigue al materno
       await tester.tap(campo('Apellido paterno'));
@@ -82,19 +154,6 @@ void main() {
       await tester.enterText(campo('Apellido paterno'), 'Lopez');
       await tester.pump();
       expect(find.text('El apellido paterno es obligatorio'), findsNothing);
-    });
-
-    testWidgets('al guardar se marcan todos los campos que faltan', (tester) async {
-      await abrirFormulario(tester);
-      await tester.enterText(campo('Nombre'), 'Jose');
-
-      await tester.tap(find.text('Crear mi cuenta'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('El apellido paterno es obligatorio'), findsOneWidget);
-      expect(find.text('Sexo es obligatorio'), findsOneWidget);
-      expect(find.text('La fecha de nacimiento es obligatoria'), findsOneWidget);
-      expect(find.text('Revisa los campos marcados en rojo'), findsOneWidget);
     });
   });
 
@@ -146,6 +205,7 @@ void main() {
   group('Correo', () {
     testWidgets('avisa al momento que el correo ya esta registrado', (tester) async {
       await abrirFormulario(tester);
+      await irAContacto(tester);
 
       await tester.enterText(campo('Correo electrónico'), 'jose@mail.com');
       await tester.pump();
@@ -158,6 +218,7 @@ void main() {
 
     testWidgets('espera a que se deje de escribir y no repite la consulta del mismo correo', (tester) async {
       await abrirFormulario(tester);
+      await irAContacto(tester);
 
       await tester.enterText(campo('Correo electrónico'), 'nuevo@mail.co');
       await tester.pump(const Duration(milliseconds: 200));
@@ -178,6 +239,7 @@ void main() {
 
     testWidgets('limita el correo a 100 caracteres', (tester) async {
       await abrirFormulario(tester);
+      await irAContacto(tester);
 
       await tester.enterText(campo('Correo electrónico'), '${'a' * 120}@mail.com');
 
