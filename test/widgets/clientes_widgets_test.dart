@@ -18,8 +18,7 @@ Future<void> escribir(WidgetTester tester, String etiqueta, String texto) async 
   await tester.pump();
 }
 
-String valorDe(WidgetTester tester, String etiqueta) =>
-    tester.widget<TextFormField>(campo(etiqueta)).controller!.text;
+String valorDe(WidgetTester tester, String etiqueta) => tester.widget<TextFormField>(campo(etiqueta)).controller!.text;
 
 void main() {
   group('Registro publico', () {
@@ -29,15 +28,18 @@ void main() {
       await tocar(tester, find.text('Crear una cuenta'));
       expect(find.text('Crear cuenta'), findsOneWidget);
 
+      // El formulario va por pasos: empieza en Datos personales
+      expect(find.text('Paso 1 de 5 · Datos personales'), findsOneWidget);
+
       // Los formateadores no dejan escribir caracteres invalidos
       await escribir(tester, 'Nombre', 'Jo5se#');
       expect(valorDe(tester, 'Nombre'), 'Jose');
-      await escribir(tester, 'Teléfono móvil', '55ab1234567890');
-      expect(valorDe(tester, 'Teléfono móvil'), '5512345678');
 
-      await tocar(tester, find.text('Crear mi cuenta'));
+      // No avanza con datos incompletos
+      await tocar(tester, find.text('Siguiente'));
 
       expect(find.text('Revisa los campos marcados en rojo'), findsOneWidget);
+      expect(find.text('Paso 1 de 5 · Datos personales'), findsOneWidget);
       expect(app.clientes.registrado, isNull);
       app.sesion.dispose();
     });
@@ -72,7 +74,10 @@ void main() {
       expect(tester.widget<TextFormField>(campo('CURP')).enabled, isFalse);
       expect(tester.widget<TextFormField>(campo('RFC')).enabled, isFalse);
 
-      await escribir(tester, 'Teléfono móvil', '5598765432');
+      // En la edicion todo viene lleno: avanza a Contacto y guarda desde ahi
+      await tocar(tester, find.text('Siguiente'));
+      await escribir(tester, 'Teléfono móvil', '55ab98765432');
+      expect(valorDe(tester, 'Teléfono móvil'), '5598765432');
       await tocar(tester, find.text('Guardar cambios'));
 
       expect(app.clientes.patches.single, {'id': 7, 'telefonoMovil': '5598765432'});

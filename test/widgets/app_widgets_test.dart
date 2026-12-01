@@ -13,8 +13,10 @@ import 'package:pagosapp/core/result/result.dart';
 import '../helpers/app_de_prueba.dart' as prueba;
 import '../helpers/fake_auth_repository.dart';
 
-Widget _envolver(Widget hijo) =>
-    MaterialApp(theme: AppTheme.claro, home: Scaffold(body: Center(child: hijo)));
+Widget _envolver(Widget hijo) => MaterialApp(
+  theme: AppTheme.claro,
+  home: Scaffold(body: Center(child: hijo)),
+);
 
 void main() {
   group('AppButton', () {
@@ -48,9 +50,7 @@ void main() {
 
     testWidgets('con cargando=true esta deshabilitado', (tester) async {
       var llamadas = 0;
-      await tester.pumpWidget(
-        _envolver(AppButton(texto: 'Pagar', cargando: true, onPressed: () => llamadas++)),
-      );
+      await tester.pumpWidget(_envolver(AppButton(texto: 'Pagar', cargando: true, onPressed: () => llamadas++)));
 
       await tester.tap(find.byType(FilledButton), warnIfMissed: false);
 

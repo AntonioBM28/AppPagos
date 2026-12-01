@@ -5,6 +5,10 @@ abstract final class AppColors {
   static const Color semilla = Color(0xFF0B5C6B); // verde petroleo
   static const Color exito = Color(0xFF1E7D45);
   static const Color advertencia = Color(0xFF9A6200);
+
+  /// En tema oscuro los tonos base no contrastan con el fondo; se usan versiones claras.
+  static Color exitoPara(Brightness brillo) => brillo == Brightness.dark ? const Color(0xFF7DDCA0) : exito;
+  static Color advertenciaPara(Brightness brillo) => brillo == Brightness.dark ? const Color(0xFFFFC266) : advertencia;
 }
 
 /// Espaciados (multiplos de 4). Evita valores sueltos en las pantallas.

@@ -17,9 +17,11 @@ import '../../domain/validaciones_cliente.dart';
 
 /// Formulario de cliente para el alta (autoregistro o ejecutivo) y la edicion.
 ///
-/// Cada campo se valida al momento con las reglas de [ValidacionesCliente] y los
-/// formateadores impiden escribir caracteres invalidos (por ejemplo, numeros en un
-/// nombre o letras en un telefono). En el alta la CURP y el RFC se calculan solos con el
+/// Se llena por pasos (datos personales, contacto, domicilio, laboral y acceso) para que no
+/// se vea todo de golpe; no se avanza si el paso tiene errores. Cada campo se valida al salir
+/// de el: se marca en verde si esta bien y en rojo con un mensaje claro si no. Los
+/// formateadores impiden escribir caracteres invalidos (por ejemplo, numeros en un nombre) y
+/// avisan por que no se escribieron. En el alta la CURP y el RFC se calculan solos con el
 /// nombre, los apellidos, la fecha, el sexo y el estado de nacimiento, y el correo se
 /// revisa contra el servidor mientras se escribe. En la edicion la CURP y el RFC se
 /// muestran pero no se pueden cambiar.
@@ -53,7 +55,12 @@ class FormularioCliente extends StatefulWidget {
 
 class _FormularioClienteState extends State<FormularioCliente> {
   final _formulario = GlobalKey<FormState>();
+  final _claveEncabezado = GlobalKey();
   late final Map<String, TextEditingController> _c;
+
+  /// Paso en pantalla y pasos por los que ya se paso (para marcarlos como completos).
+  int _paso = 0;
+  final Set<int> _visitados = {};
 
   DateTime? _fechaNacimiento;
   Sexo? _sexo;
@@ -296,19 +303,162 @@ class _FormularioClienteState extends State<FormularioCliente> {
     return widget.esEdicion ? 'Si lo cambias, también cambia tu usuario para iniciar sesión' : null;
   }
 
-  // ------------------------------------------------------------------ Guardar
+  // ------------------------------------------------------------------ Validaciones
 
-  Future<void> _guardar() async {
-    // Si el usuario guarda justo despues de escribir el correo, se espera su revision
+  /// Reglas de cada campo de texto. Las usan los campos (al salir de ellos) y la revision de
+  /// cada paso, que tambien cubre los pasos que no estan en pantalla.
+  Map<String, FormFieldValidator<String>> get _validadores => {
+    'nombre': (v) => ValidacionesCliente.nombre(v, campo: 'El nombre'),
+    'segundoNombre': (v) => ValidacionesCliente.nombreOpcional(v, campo: 'El segundo nombre'),
+    'apellidoPaterno': (v) => ValidacionesCliente.nombre(v, campo: 'El apellido paterno'),
+    'apellidoMaterno': (v) => ValidacionesCliente.nombre(v, campo: 'El apellido materno'),
+    if (!widget.esEdicion)
+      'curp': (v) => ValidacionesCliente.curp(v, fechaNacimiento: _fechaNacimiento, sexo: _sexo, entidad: _entidad),
+    if (!widget.esEdicion) 'rfc': (v) => ValidacionesCliente.rfc(v, curp: _c['curp']!.text),
+    'nacionalidad': ValidacionesCliente.nacionalidad,
+    'correo': _validarCorreo,
+    'telefonoMovil': (v) => ValidacionesCliente.telefono(v, campo: 'El teléfono móvil'),
+    'telefonoAlternativo': (v) => ValidacionesCliente.telefonoOpcional(v, campo: 'El teléfono alternativo'),
+    'codigoPostal': (v) => ValidacionesCliente.codigoPostal(v) ?? _errorCp,
+    'calle': (v) => ValidacionesCliente.texto(v, campo: 'La calle', maximo: maximoCalle),
+    'numeroExterior': (v) => ValidacionesCliente.texto(v, campo: 'El número exterior', maximo: 10),
+    'numeroInterior': (v) => ValidacionesCliente.texto(v, campo: 'El número interior', maximo: 10, obligatorio: false),
+    'empresa': (v) => ValidacionesCliente.texto(v, campo: 'La empresa', maximo: 100, obligatorio: false),
+    if (!widget.esEdicion) 'password': ValidacionesCliente.password,
+    if (!widget.esEdicion) 'confirmarPassword': (v) => ValidacionesCliente.confirmarPassword(v, _c['password']!.text),
+  };
+
+  String? _validarFecha() => ValidacionesCliente.fechaNacimiento(_fechaNacimiento) ?? _coincideConCurpGuardada();
+  String? _validarSexo() => ValidacionesCliente.obligatorio(_sexo, campo: 'El sexo') ?? _coincideConCurpGuardada();
+  String? _validarEntidad() =>
+      widget.esEdicion ? null : ValidacionesCliente.obligatorio(_entidad, campo: 'El estado de nacimiento');
+  String? _validarEstadoCivil() => ValidacionesCliente.obligatorio(_estadoCivil, campo: 'El estado civil');
+  String? _validarColonia() => _colonia == null ? 'Elige la colonia' : null;
+
+  // ------------------------------------------------------------------ Pasos
+
+  /// El formulario se llena por pasos para que no se vea todo de golpe. Cada paso declara sus
+  /// campos (para revisarlo aunque no este en pantalla) y como se dibuja.
+  List<_Paso> get _pasos => [
+    _Paso(
+      titulo: 'Datos personales',
+      corto: 'Personales',
+      descripcion: widget.esEdicion
+          ? 'Nombre, fecha de nacimiento y estado civil'
+          : 'Con tu nombre, fecha, sexo y estado de nacimiento calculamos tu CURP y RFC',
+      icono: Icons.badge_outlined,
+      campos: const ['nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno', 'curp', 'rfc', 'nacionalidad'],
+      otros: () => [_validarFecha(), _validarSexo(), _validarEntidad(), _validarEstadoCivil()],
+      construir: _camposPersonales,
+    ),
+    _Paso(
+      titulo: 'Contacto',
+      corto: 'Contacto',
+      descripcion: widget.esEdicion
+          ? 'Correo y teléfonos'
+          : 'Tu correo será tu usuario para iniciar sesión y ahí te llegarán tus tickets',
+      icono: Icons.contact_phone_outlined,
+      campos: const ['correo', 'telefonoMovil', 'telefonoAlternativo'],
+      otros: () => const [],
+      construir: _camposContacto,
+    ),
+    _Paso(
+      titulo: 'Domicilio',
+      corto: 'Domicilio',
+      descripcion: 'Escribe tu código postal y elige tu colonia de la lista',
+      icono: Icons.home_outlined,
+      campos: const ['codigoPostal', 'calle', 'numeroExterior', 'numeroInterior'],
+      otros: () => [_validarColonia()],
+      construir: _camposDomicilio,
+    ),
+    _Paso(
+      titulo: 'Información laboral',
+      corto: 'Laboral',
+      descripcion: 'Este paso es opcional: puedes dejarlo sin especificar',
+      icono: Icons.work_outline,
+      campos: const ['empresa'],
+      otros: () => const [],
+      construir: _camposLaborales,
+    ),
+    if (!widget.esEdicion)
+      _Paso(
+        titulo: 'Acceso',
+        corto: 'Acceso',
+        descripcion: 'Crea la contraseña con la que iniciarás sesión',
+        icono: Icons.lock_outline,
+        campos: const ['password', 'confirmarPassword'],
+        otros: () => const [],
+        construir: _camposAcceso,
+      ),
+  ];
+
+  /// Revisa un paso con los valores guardados, aunque sus campos no esten en pantalla.
+  bool _pasoValido(int indice) {
+    final paso = _pasos[indice];
+    final validadores = _validadores;
+    return paso.campos.every((c) => validadores[c]?.call(_c[c]!.text) == null) &&
+        paso.otros().every((error) => error == null);
+  }
+
+  int? get _primerPasoInvalido {
+    for (var i = 0; i < _pasos.length; i++) {
+      if (!_pasoValido(i)) return i;
+    }
+    return null;
+  }
+
+  /// En el alta solo se puede ir a un paso si los anteriores estan completos. En la edicion
+  /// todo viene lleno, asi que se puede saltar a cualquiera.
+  bool _puedeIrA(int indice) =>
+      widget.esEdicion || indice <= _paso || List.generate(indice, (i) => i).every(_pasoValido);
+
+  void _irA(int indice) {
+    if (indice == _paso) return;
+    setState(() {
+      _visitados.add(_paso);
+      _paso = indice;
+    });
+    // Lleva la vista al inicio del paso (en celular el formulario es largo)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final contexto = _claveEncabezado.currentContext;
+      if (contexto != null && contexto.mounted) {
+        unawaited(Scrollable.ensureVisible(contexto, duration: AppDurations.media));
+      }
+    });
+  }
+
+  /// Valida los campos en pantalla (los marca en rojo si hace falta).
+  Future<bool> _validarPasoActual() async {
+    if (_pasos[_paso].campos.contains('correo')) await _esperarRevisionCorreo();
+    if (!mounted) return false;
+    final valido = _formulario.currentState?.validate() ?? false;
+    if (!valido) _avisar('Revisa los campos marcados en rojo');
+    return valido;
+  }
+
+  Future<void> _siguiente() async {
+    if (await _validarPasoActual() && mounted) _irA(_paso + 1);
+  }
+
+  /// Si el usuario avanza justo despues de escribir el correo, se espera su revision.
+  Future<void> _esperarRevisionCorreo() async {
     final correo = _correo;
     if (_correoPorRevisar(correo) && !_correosRevisados.containsKey(correo)) {
       _temporizadorCorreo?.cancel();
       await _revisarCorreo(correo);
-      if (!mounted) return;
     }
-    final valido = _formulario.currentState?.validate() ?? false;
-    if (!valido) {
-      _avisarErrores();
+  }
+
+  // ------------------------------------------------------------------ Guardar
+
+  Future<void> _guardar() async {
+    if (!await _validarPasoActual() || !mounted) return;
+    // Revisa tambien los pasos que no estan en pantalla; si alguno falla, lleva a el
+    final invalido = _primerPasoInvalido;
+    if (invalido != null) {
+      _irA(invalido);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _formulario.currentState?.validate());
+      _avisar('Revisa los datos de "${_pasos[invalido].titulo}"');
       return;
     }
     TextInput.finishAutofillContext();
@@ -338,293 +488,337 @@ class _FormularioClienteState extends State<FormularioCliente> {
     await widget.onGuardar(datos, widget.esEdicion ? null : _c['password']!.text);
   }
 
-  void _avisarErrores() {
+  void _avisar(String mensaje) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Revisa los campos marcados en rojo')));
+      ..showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   // ------------------------------------------------------------------ Interfaz
 
   @override
   Widget build(BuildContext context) {
-    final bloqueado = widget.guardando;
+    final pasos = _pasos;
+    final paso = pasos[_paso];
+    final ultimo = _paso == pasos.length - 1;
     // Sin validacion automatica a nivel formulario: con ella, tocar un solo campo marcaba en
-    // rojo todos los demas. Cada campo se valida por su cuenta al salir de el, y al guardar se
-    // validan todos.
+    // rojo todos los demas. Cada campo se valida al salir de el y cada paso al avanzar.
     return Form(
       key: _formulario,
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Seccion(
-              titulo: 'Datos personales',
-              icono: Icons.badge_outlined,
-              children: [
-                _texto(
-                  'nombre',
-                  'Nombre',
-                  Icons.person_outline,
-                  formatos: Formateadores.soloLetras,
-                  longitudMaxima: ValidacionesCliente.maximoNombre,
-                  validator: (v) => ValidacionesCliente.nombre(v, campo: 'El nombre'),
-                  alCambiar: (_) => _recalcularClaves(),
-                  autofill: const [AutofillHints.givenName],
-                ),
-                _texto(
-                  'segundoNombre',
-                  'Segundo nombre (opcional)',
-                  Icons.person_outline,
-                  formatos: Formateadores.soloLetras,
-                  longitudMaxima: ValidacionesCliente.maximoNombre,
-                  validator: (v) => ValidacionesCliente.nombreOpcional(v, campo: 'El segundo nombre'),
-                  alCambiar: (_) => _recalcularClaves(),
-                  autofill: const [AutofillHints.middleName],
-                ),
-                _texto(
-                  'apellidoPaterno',
-                  'Apellido paterno',
-                  Icons.person_outline,
-                  formatos: Formateadores.soloLetras,
-                  longitudMaxima: ValidacionesCliente.maximoNombre,
-                  validator: (v) => ValidacionesCliente.nombre(v, campo: 'El apellido paterno'),
-                  alCambiar: (_) => _recalcularClaves(),
-                  autofill: const [AutofillHints.familyName],
-                ),
-                _texto(
-                  'apellidoMaterno',
-                  'Apellido materno',
-                  Icons.person_outline,
-                  formatos: Formateadores.soloLetras,
-                  longitudMaxima: ValidacionesCliente.maximoNombre,
-                  alCambiar: (_) => _recalcularClaves(),
-                  validator: (v) => ValidacionesCliente.nombre(v, campo: 'El apellido materno'),
-                ),
-                _campoFecha(bloqueado),
-                _desplegable<Sexo>(
-                  etiqueta: 'Sexo',
-                  icono: Icons.wc_outlined,
-                  valor: _sexo,
-                  opciones: {for (final s in Sexo.values) s: s.etiqueta},
-                  alCambiar: bloqueado
-                      ? null
-                      : (s) => setState(() {
-                          _sexo = s;
-                          _recalcularClaves();
-                        }),
-                ),
-                if (!widget.esEdicion)
-                  _desplegable<EntidadNacimiento>(
-                    etiqueta: 'Estado de nacimiento',
-                    icono: Icons.place_outlined,
-                    valor: _entidad,
-                    opciones: {for (final e in EntidadNacimiento.values) e: e.etiqueta},
-                    alCambiar: bloqueado
-                        ? null
-                        : (e) => setState(() {
-                            _entidad = e;
-                            _recalcularClaves();
-                          }),
-                  ),
-                _texto(
-                  'curp',
-                  'CURP',
-                  Icons.fingerprint,
-                  formatos: Formateadores.claveMayusculas(18),
-                  habilitado: !widget.esEdicion,
-                  ayuda: widget.esEdicion ? 'La CURP no se puede modificar' : 'Se calcula con tus datos. Compárala con tu CURP oficial: los 2 últimos caracteres pueden variar',
-                  validator: widget.esEdicion
-                      ? null
-                      : (v) => ValidacionesCliente.curp(
-                          v,
-                          fechaNacimiento: _fechaNacimiento,
-                          sexo: _sexo,
-                          entidad: _entidad,
-                        ),
-                ),
-                _texto(
-                  'rfc',
-                  'RFC',
-                  Icons.receipt_outlined,
-                  formatos: Formateadores.claveMayusculas(13),
-                  habilitado: !widget.esEdicion,
-                  ayuda: widget.esEdicion
-                      ? 'El RFC no se puede modificar'
-                      : 'Se calcula con tus datos. Verifica la homoclave con tu constancia del SAT',
-                  validator: widget.esEdicion ? null : (v) => ValidacionesCliente.rfc(v, curp: _c['curp']!.text),
-                ),
-                _texto(
-                  'nacionalidad',
-                  'Nacionalidad',
-                  Icons.flag_outlined,
-                  formatos: Formateadores.claveMayusculas(3, permitirNumeros: false),
-                  ayuda: 'Código de 3 letras, por ejemplo MEX',
-                  validator: ValidacionesCliente.nacionalidad,
-                ),
-                _desplegable<EstadoCivil>(
-                  etiqueta: 'Estado civil',
-                  icono: Icons.favorite_border,
-                  valor: _estadoCivil,
-                  opciones: {for (final e in EstadoCivil.values) e: e.etiqueta},
-                  alCambiar: bloqueado ? null : (e) => setState(() => _estadoCivil = e),
-                ),
-              ],
-            ),
-            _Seccion(
-              titulo: 'Contacto',
-              icono: Icons.contact_phone_outlined,
-              children: [
-                _texto(
-                  'correo',
-                  'Correo electrónico',
-                  Icons.alternate_email,
-                  teclado: TextInputType.emailAddress,
-                  formatos: Formateadores.correo,
-                  longitudMaxima: ValidacionesCliente.maximoCorreo,
-                  ayuda: _ayudaCorreo,
-                  validator: _validarCorreo,
-                  alCambiar: _alCambiarCorreo,
-                  autofill: const [AutofillHints.email],
-                ),
-                _texto(
-                  'telefonoMovil',
-                  'Teléfono móvil',
-                  Icons.smartphone,
-                  teclado: TextInputType.phone,
-                  formatos: Formateadores.soloDigitos(10),
-                  ayuda: '10 dígitos',
-                  validator: (v) => ValidacionesCliente.telefono(v, campo: 'El teléfono móvil'),
-                  autofill: const [AutofillHints.telephoneNumberNational],
-                ),
-                _texto(
-                  'telefonoAlternativo',
-                  'Teléfono alternativo (opcional)',
-                  Icons.phone_outlined,
-                  teclado: TextInputType.phone,
-                  formatos: Formateadores.soloDigitos(10),
-                  validator: (v) => ValidacionesCliente.telefonoOpcional(v, campo: 'El teléfono alternativo'),
-                ),
-              ],
-            ),
-            _Seccion(
-              titulo: 'Domicilio',
-              icono: Icons.home_outlined,
-              children: [
-                _texto(
-                  'codigoPostal',
-                  'Código postal',
-                  Icons.markunread_mailbox_outlined,
-                  teclado: TextInputType.number,
-                  formatos: Formateadores.soloDigitos(5),
-                  ayuda: _consultandoCp
-                      ? 'Buscando colonias...'
-                      : _infoCp == null
-                      ? '5 dígitos'
-                      : '${_infoCp!.municipio}, ${_infoCp!.estado}',
-                  validator: (v) => ValidacionesCliente.codigoPostal(v) ?? _errorCp,
-                  alCambiar: (v) => unawaited(_consultarCp(v)),
-                  autofill: const [AutofillHints.postalCode],
-                ),
-                _campoColonia(bloqueado),
-                _texto(
-                  'calle',
-                  'Calle',
-                  Icons.signpost_outlined,
-                  formatos: Formateadores.textoSeguro(maximoCalle),
-                  longitudMaxima: maximoCalle,
-                  validator: (v) => ValidacionesCliente.texto(v, campo: 'La calle', maximo: maximoCalle),
-                  autofill: const [AutofillHints.streetAddressLine1],
-                ),
-                _texto(
-                  'numeroExterior',
-                  'Número exterior',
-                  Icons.tag,
-                  formatos: Formateadores.textoSeguro(10),
-                  validator: (v) => ValidacionesCliente.texto(v, campo: 'El número exterior', maximo: 10),
-                ),
-                _texto(
-                  'numeroInterior',
-                  'Número interior (opcional)',
-                  Icons.tag,
-                  formatos: Formateadores.textoSeguro(10),
-                  validator: (v) =>
-                      ValidacionesCliente.texto(v, campo: 'El número interior', maximo: 10, obligatorio: false),
-                ),
-              ],
-            ),
-            _Seccion(
-              titulo: 'Información laboral (opcional)',
-              icono: Icons.work_outline,
-              children: [
-                _opcional<Ocupacion>(
-                  etiqueta: 'Ocupación',
-                  icono: Icons.work_outline,
-                  valor: _ocupacion,
-                  opciones: {for (final o in Ocupacion.values) o: o.etiqueta},
-                  alCambiar: (o) => setState(() => _ocupacion = o),
-                ),
-                _texto(
-                  'empresa',
-                  'Empresa (opcional)',
-                  Icons.business_outlined,
-                  formatos: Formateadores.textoSeguro(100),
-                  validator: (v) => ValidacionesCliente.texto(v, campo: 'La empresa', maximo: 100, obligatorio: false),
-                ),
-                _opcional<RangoIngreso>(
-                  etiqueta: 'Ingreso mensual',
-                  icono: Icons.payments_outlined,
-                  valor: _rangoIngreso,
-                  opciones: {for (final r in RangoIngreso.values) r: r.etiqueta},
-                  alCambiar: (r) => setState(() => _rangoIngreso = r),
-                ),
-              ],
-            ),
-            if (!widget.esEdicion)
-              _Seccion(
-                titulo: 'Acceso',
-                icono: Icons.lock_outline,
-                children: [
-                  _texto(
-                    'password',
-                    'Contraseña',
-                    Icons.key_outlined,
-                    esContrasena: true,
-                    ayuda: 'Mínimo 8 caracteres con mayúscula, minúscula, número y carácter especial',
-                    validator: ValidacionesCliente.password,
-                    autofill: const [AutofillHints.newPassword],
-                  ),
-                  _texto(
-                    'confirmarPassword',
-                    'Confirmar contraseña',
-                    Icons.key_outlined,
-                    esContrasena: true,
-                    validator: (v) => ValidacionesCliente.confirmarPassword(v, _c['password']!.text),
-                  ),
-                ],
+            KeyedSubtree(
+              key: _claveEncabezado,
+              child: _IndicadorPasos(
+                pasos: pasos,
+                actual: _paso,
+                completado: (i) => i != _paso && (i < _paso || _visitados.contains(i)) && _pasoValido(i),
+                habilitado: (i) => !widget.guardando && _puedeIrA(i),
+                onTap: _irA,
               ),
-            const SizedBox(height: AppSpacing.md),
-            AppButton(
-              texto: widget.textoBoton,
-              icono: Icons.save_outlined,
-              expandir: true,
-              cargando: widget.guardando,
-              onPressed: _guardar,
             ),
+            const SizedBox(height: AppSpacing.md),
+            _Seccion(
+              // La llave hace que cada paso se construya de cero (sin errores del paso anterior)
+              key: ValueKey(_paso),
+              titulo: paso.titulo,
+              descripcion: paso.descripcion,
+              icono: paso.icono,
+              children: paso.construir(),
+            ),
+            _botones(ultimo: ultimo),
           ],
         ),
       ),
     );
   }
 
+  Widget _botones({required bool ultimo}) {
+    final anterior = _paso == 0
+        ? null
+        : AppButton(
+            texto: 'Anterior',
+            icono: Icons.arrow_back,
+            variante: AppButtonVariante.secundario,
+            onPressed: widget.guardando ? null : () => _irA(_paso - 1),
+          );
+    final principal = ultimo
+        ? AppButton(
+            texto: widget.textoBoton,
+            icono: Icons.check,
+            expandir: true,
+            cargando: widget.guardando,
+            onPressed: _guardar,
+          )
+        : AppButton(
+            texto: 'Siguiente',
+            icono: Icons.arrow_forward,
+            expandir: true,
+            onPressed: widget.guardando ? null : _siguiente,
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            if (anterior != null) ...[anterior, const SizedBox(width: AppSpacing.md)],
+            Expanded(child: principal),
+          ],
+        ),
+        // En la edicion se puede guardar desde cualquier paso: casi siempre se cambia un solo dato
+        if (widget.esEdicion && !ultimo) ...[
+          const SizedBox(height: AppSpacing.sm),
+          AppButton(
+            texto: widget.textoBoton,
+            icono: Icons.save_outlined,
+            variante: AppButtonVariante.secundario,
+            expandir: true,
+            cargando: widget.guardando,
+            onPressed: _guardar,
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _camposPersonales() {
+    final bloqueado = widget.guardando;
+    return [
+      _texto(
+        'nombre',
+        'Nombre',
+        Icons.person_outline,
+        formatos: Formateadores.soloLetras,
+        longitudMaxima: ValidacionesCliente.maximoNombre,
+        aviso: _avisoNombre,
+        alCambiar: (_) => _recalcularClaves(),
+        autofill: const [AutofillHints.givenName],
+      ),
+      _texto(
+        'segundoNombre',
+        'Segundo nombre (opcional)',
+        Icons.person_outline,
+        formatos: Formateadores.soloLetras,
+        longitudMaxima: ValidacionesCliente.maximoNombre,
+        aviso: _avisoNombre,
+        alCambiar: (_) => _recalcularClaves(),
+        autofill: const [AutofillHints.middleName],
+      ),
+      _texto(
+        'apellidoPaterno',
+        'Apellido paterno',
+        Icons.person_outline,
+        formatos: Formateadores.soloLetras,
+        longitudMaxima: ValidacionesCliente.maximoNombre,
+        aviso: _avisoNombre,
+        alCambiar: (_) => _recalcularClaves(),
+        autofill: const [AutofillHints.familyName],
+      ),
+      _texto(
+        'apellidoMaterno',
+        'Apellido materno',
+        Icons.person_outline,
+        formatos: Formateadores.soloLetras,
+        longitudMaxima: ValidacionesCliente.maximoNombre,
+        aviso: _avisoNombre,
+        alCambiar: (_) => _recalcularClaves(),
+      ),
+      _campoFecha(bloqueado),
+      _desplegable<Sexo>(
+        etiqueta: 'Sexo',
+        icono: Icons.wc_outlined,
+        valor: _sexo,
+        opciones: {for (final s in Sexo.values) s: s.etiqueta},
+        validar: _validarSexo,
+        alCambiar: bloqueado
+            ? null
+            : (s) => setState(() {
+                _sexo = s;
+                _recalcularClaves();
+              }),
+      ),
+      if (!widget.esEdicion)
+        _desplegable<EntidadNacimiento>(
+          etiqueta: 'Estado de nacimiento',
+          icono: Icons.place_outlined,
+          valor: _entidad,
+          opciones: {for (final e in EntidadNacimiento.values) e: e.etiqueta},
+          validar: _validarEntidad,
+          alCambiar: bloqueado
+              ? null
+              : (e) => setState(() {
+                  _entidad = e;
+                  _recalcularClaves();
+                }),
+        ),
+      _texto(
+        'curp',
+        'CURP',
+        Icons.fingerprint,
+        formatos: Formateadores.claveMayusculas(18),
+        habilitado: !widget.esEdicion,
+        aviso: 'La CURP solo lleva letras y números',
+        ayuda: widget.esEdicion
+            ? 'La CURP no se puede modificar'
+            : 'Se calcula con tus datos. Compárala con tu CURP oficial: los 2 últimos caracteres pueden variar',
+      ),
+      _texto(
+        'rfc',
+        'RFC',
+        Icons.receipt_outlined,
+        formatos: Formateadores.claveMayusculas(13),
+        habilitado: !widget.esEdicion,
+        aviso: 'El RFC solo lleva letras y números',
+        ayuda: widget.esEdicion
+            ? 'El RFC no se puede modificar'
+            : 'Se calcula con tus datos. Verifica la homoclave con tu constancia del SAT',
+      ),
+      _texto(
+        'nacionalidad',
+        'Nacionalidad',
+        Icons.flag_outlined,
+        formatos: Formateadores.claveMayusculas(3, permitirNumeros: false),
+        aviso: 'La nacionalidad son 3 letras, sin números',
+        ayuda: 'Código de 3 letras, por ejemplo MEX',
+      ),
+      _desplegable<EstadoCivil>(
+        etiqueta: 'Estado civil',
+        icono: Icons.favorite_border,
+        valor: _estadoCivil,
+        opciones: {for (final e in EstadoCivil.values) e: e.etiqueta},
+        validar: _validarEstadoCivil,
+        alCambiar: bloqueado ? null : (e) => setState(() => _estadoCivil = e),
+      ),
+    ];
+  }
+
+  static const _avisoNombre = 'Solo se permiten letras (sin números ni símbolos) y un espacio entre palabras';
+  static const _avisoNumeros = 'Solo se permiten números';
+  static const _avisoTextoSeguro = "Ese carácter no está permitido: usa letras, números y . , # / & ( ) ' -";
+
+  List<Widget> _camposContacto() => [
+    _texto(
+      'correo',
+      'Correo electrónico',
+      Icons.alternate_email,
+      teclado: TextInputType.emailAddress,
+      formatos: Formateadores.correo,
+      longitudMaxima: ValidacionesCliente.maximoCorreo,
+      aviso: 'El correo no lleva espacios',
+      ayuda: _ayudaCorreo,
+      alCambiar: _alCambiarCorreo,
+      autofill: const [AutofillHints.email],
+    ),
+    _texto(
+      'telefonoMovil',
+      'Teléfono móvil',
+      Icons.smartphone,
+      teclado: TextInputType.phone,
+      formatos: Formateadores.soloDigitos(10),
+      aviso: _avisoNumeros,
+      ayuda: '10 dígitos',
+      autofill: const [AutofillHints.telephoneNumberNational],
+    ),
+    _texto(
+      'telefonoAlternativo',
+      'Teléfono alternativo (opcional)',
+      Icons.phone_outlined,
+      teclado: TextInputType.phone,
+      formatos: Formateadores.soloDigitos(10),
+      aviso: _avisoNumeros,
+    ),
+  ];
+
+  List<Widget> _camposDomicilio() => [
+    _texto(
+      'codigoPostal',
+      'Código postal',
+      Icons.markunread_mailbox_outlined,
+      teclado: TextInputType.number,
+      formatos: Formateadores.soloDigitos(5),
+      aviso: _avisoNumeros,
+      ayuda: _consultandoCp
+          ? 'Buscando colonias...'
+          : _infoCp == null
+          ? '5 dígitos'
+          : '${_infoCp!.municipio}, ${_infoCp!.estado}',
+      alCambiar: (v) => unawaited(_consultarCp(v)),
+      autofill: const [AutofillHints.postalCode],
+    ),
+    _campoColonia(widget.guardando),
+    _texto(
+      'calle',
+      'Calle',
+      Icons.signpost_outlined,
+      formatos: Formateadores.textoSeguro(maximoCalle),
+      longitudMaxima: maximoCalle,
+      aviso: _avisoTextoSeguro,
+      autofill: const [AutofillHints.streetAddressLine1],
+    ),
+    _texto(
+      'numeroExterior',
+      'Número exterior',
+      Icons.tag,
+      formatos: Formateadores.textoSeguro(10),
+      aviso: _avisoTextoSeguro,
+    ),
+    _texto(
+      'numeroInterior',
+      'Número interior (opcional)',
+      Icons.tag,
+      formatos: Formateadores.textoSeguro(10),
+      aviso: _avisoTextoSeguro,
+    ),
+  ];
+
+  List<Widget> _camposLaborales() => [
+    _opcional<Ocupacion>(
+      etiqueta: 'Ocupación',
+      icono: Icons.work_outline,
+      valor: _ocupacion,
+      opciones: {for (final o in Ocupacion.values) o: o.etiqueta},
+      alCambiar: (o) => setState(() => _ocupacion = o),
+    ),
+    _texto(
+      'empresa',
+      'Empresa (opcional)',
+      Icons.business_outlined,
+      formatos: Formateadores.textoSeguro(100),
+      aviso: _avisoTextoSeguro,
+    ),
+    _opcional<RangoIngreso>(
+      etiqueta: 'Ingreso mensual',
+      icono: Icons.payments_outlined,
+      valor: _rangoIngreso,
+      opciones: {for (final r in RangoIngreso.values) r: r.etiqueta},
+      alCambiar: (r) => setState(() => _rangoIngreso = r),
+    ),
+  ];
+
+  List<Widget> _camposAcceso() => [
+    _texto(
+      'password',
+      'Contraseña',
+      Icons.key_outlined,
+      esContrasena: true,
+      ayuda: 'Mínimo 8 caracteres con mayúscula, minúscula, número y carácter especial',
+      // La confirmacion depende de la contrasena: si ya marcaba error, se revisa de nuevo
+      alCambiar: (_) => _revalidarSiTieneError('confirmarPassword'),
+      autofill: const [AutofillHints.newPassword],
+    ),
+    _texto('confirmarPassword', 'Confirmar contraseña', Icons.key_outlined, esContrasena: true),
+  ];
+
   Widget _texto(
     String campo,
     String etiqueta,
     IconData icono, {
-    String? Function(String?)? validator,
     List<TextInputFormatter>? formatos,
     TextInputType? teclado,
     String? ayuda,
+    String? aviso,
     bool habilitado = true,
     bool esContrasena = false,
     int? longitudMaxima,
@@ -636,35 +830,62 @@ class _FormularioClienteState extends State<FormularioCliente> {
     etiqueta: etiqueta,
     controller: _c[campo],
     icono: icono,
-    validator: validator,
+    validator: _validadores[campo],
     formatos: formatos,
     teclado: teclado,
     ayuda: ayuda,
+    avisoCaracterInvalido: aviso,
     esContrasena: esContrasena,
     autofill: autofill,
     accion: TextInputAction.next,
     habilitado: habilitado && !widget.guardando,
     onChanged: alCambiar,
     validarAlSalir: true,
+    marcarValido: true,
     campoKey: _llaves[campo],
   );
+
+  /// Decoracion de los campos que no son de texto: en verde cuando ya tienen un valor correcto.
+  InputDecoration _decoracion({
+    required String etiqueta,
+    required IconData icono,
+    required bool valido,
+    String? ayuda,
+  }) {
+    final verde = AppColors.exitoPara(Theme.of(context).brightness);
+    final borde = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderSide: BorderSide(color: verde, width: 1.6),
+    );
+    return InputDecoration(
+      labelText: etiqueta,
+      prefixIcon: Icon(icono),
+      helperText: ayuda,
+      helperMaxLines: 2,
+      errorMaxLines: 3,
+      enabledBorder: valido ? borde : null,
+      focusedBorder: valido ? borde.copyWith(borderSide: BorderSide(color: verde, width: 2)) : null,
+    );
+  }
 
   Widget _campoFecha(bool bloqueado) {
     final hoy = DateTime.now();
     final limite = DateTime(hoy.year - ValidacionesCliente.edadMinima, hoy.month, hoy.day);
+    final valida = _fechaNacimiento != null && _validarFecha() == null;
     // Sin validacion automatica: abrir el calendario quita el foco al campo y marcaria el error
-    // antes de elegir. Se valida al guardar, o de nuevo al elegir una fecha si ya tenia error.
+    // antes de elegir. Se valida al avanzar, o de nuevo al elegir una fecha si ya tenia error.
     return TextFormField(
       key: _llaves['fecha'],
       controller: _c['fecha'],
       readOnly: true,
       enabled: !bloqueado,
-      decoration: const InputDecoration(
-        labelText: 'Fecha de nacimiento',
-        prefixIcon: Icon(Icons.cake_outlined),
-        helperText: 'Debes ser mayor de edad',
-      ),
-      validator: (_) => ValidacionesCliente.fechaNacimiento(_fechaNacimiento) ?? _coincideConCurpGuardada(),
+      decoration: _decoracion(
+        etiqueta: 'Fecha de nacimiento',
+        icono: Icons.cake_outlined,
+        valido: valida,
+        ayuda: 'Debes ser mayor de edad',
+      ).copyWith(suffixIcon: valida ? _palomita() : null),
+      validator: (_) => _validarFecha(),
       onTap: () async {
         final elegida = await showDatePicker(
           context: context,
@@ -685,6 +906,12 @@ class _FormularioClienteState extends State<FormularioCliente> {
     );
   }
 
+  Widget _palomita() => Icon(
+    Icons.check_circle,
+    color: AppColors.exitoPara(Theme.of(context).brightness),
+    semanticLabel: 'Campo correcto',
+  );
+
   Widget _campoColonia(bool bloqueado) {
     final colonias = [...?_infoCp?.colonias];
     if (_colonia != null && !colonias.contains(_colonia)) colonias.insert(0, _colonia!);
@@ -692,10 +919,11 @@ class _FormularioClienteState extends State<FormularioCliente> {
       key: ValueKey('colonia-${_infoCp?.codigoPostal}'),
       initialValue: _colonia,
       isExpanded: true,
-      decoration: InputDecoration(
-        labelText: 'Colonia',
-        prefixIcon: const Icon(Icons.location_city_outlined),
-        helperText: colonias.isEmpty ? 'Escribe primero el código postal' : null,
+      decoration: _decoracion(
+        etiqueta: 'Colonia',
+        icono: Icons.location_city_outlined,
+        valido: _colonia != null,
+        ayuda: colonias.isEmpty ? 'Escribe primero el código postal' : null,
       ),
       items: [
         for (final c in colonias)
@@ -705,9 +933,9 @@ class _FormularioClienteState extends State<FormularioCliente> {
           ),
       ],
       onChanged: bloqueado || colonias.isEmpty ? null : (c) => setState(() => _colonia = c),
-      // Solo se valida al elegir una opcion (o al guardar), no por tocar otros campos
+      // Solo se valida al elegir una opcion (o al avanzar), no por tocar otros campos
       autovalidateMode: AutovalidateMode.onUserInteraction,
-      validator: (c) => c == null ? 'Elige la colonia' : null,
+      validator: (_) => _validarColonia(),
     );
   }
 
@@ -716,16 +944,16 @@ class _FormularioClienteState extends State<FormularioCliente> {
     required IconData icono,
     required T? valor,
     required Map<T, String> opciones,
+    required String? Function() validar,
     required ValueChanged<T?>? alCambiar,
   }) => DropdownButtonFormField<T>(
     initialValue: valor,
     isExpanded: true,
-    decoration: InputDecoration(labelText: etiqueta, prefixIcon: Icon(icono)),
+    decoration: _decoracion(etiqueta: etiqueta, icono: icono, valido: valor != null && validar() == null),
     items: [for (final o in opciones.entries) DropdownMenuItem(value: o.key, child: Text(o.value))],
     onChanged: alCambiar,
     autovalidateMode: AutovalidateMode.onUserInteraction,
-    validator: (v) =>
-        ValidacionesCliente.obligatorio(v, campo: etiqueta) ?? (v is Sexo ? _coincideConCurpGuardada() : null),
+    validator: (_) => validar(),
   );
 
   /// Desplegable de un catalogo opcional: la primera opcion deja el dato sin especificar.
@@ -738,7 +966,7 @@ class _FormularioClienteState extends State<FormularioCliente> {
   }) => DropdownButtonFormField<T?>(
     initialValue: valor,
     isExpanded: true,
-    decoration: InputDecoration(labelText: etiqueta, prefixIcon: Icon(icono)),
+    decoration: _decoracion(etiqueta: etiqueta, icono: icono, valido: valor != null),
     items: [
       const DropdownMenuItem(child: Text('Sin especificar')),
       for (final o in opciones.entries)
@@ -758,11 +986,190 @@ class _FormularioClienteState extends State<FormularioCliente> {
   }
 }
 
-/// Grupo de campos con titulo. En pantallas anchas acomoda los campos en dos columnas.
-class _Seccion extends StatelessWidget {
-  const _Seccion({required this.titulo, required this.icono, required this.children});
+/// Un paso del formulario.
+class _Paso {
+  const _Paso({
+    required this.titulo,
+    required this.corto,
+    required this.descripcion,
+    required this.icono,
+    required this.campos,
+    required this.otros,
+    required this.construir,
+  });
 
   final String titulo;
+
+  /// Nombre corto para el indicador de pasos.
+  final String corto;
+  final String descripcion;
+  final IconData icono;
+
+  /// Campos de texto del paso (sus reglas estan en _validadores).
+  final List<String> campos;
+
+  /// Errores de los campos que no son de texto (fecha y desplegables).
+  final List<String?> Function() otros;
+  final List<Widget> Function() construir;
+}
+
+/// Indicador de avance: circulos numerados unidos por una linea. Los pasos completos llevan
+/// palomita; en pantallas anchas se muestra el nombre de cada paso y en angostas solo el actual.
+class _IndicadorPasos extends StatelessWidget {
+  const _IndicadorPasos({
+    required this.pasos,
+    required this.actual,
+    required this.completado,
+    required this.habilitado,
+    required this.onTap,
+  });
+
+  final List<_Paso> pasos;
+  final int actual;
+  final bool Function(int) completado;
+  final bool Function(int) habilitado;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final c = tema.colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: LayoutBuilder(
+          builder: (context, restricciones) {
+            final conNombres = restricciones.maxWidth >= 560;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < pasos.length; i++) ...[
+                      if (i > 0)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 17),
+                            child: Container(height: 2, color: i <= actual ? c.primary : c.outlineVariant),
+                          ),
+                        ),
+                      _CirculoPaso(
+                        numero: i + 1,
+                        nombre: conNombres ? pasos[i].corto : null,
+                        actual: i == actual,
+                        completado: completado(i),
+                        onTap: habilitado(i) ? () => onTap(i) : null,
+                        etiquetaAccesible: 'Paso ${i + 1} de ${pasos.length}: ${pasos[i].titulo}',
+                      ),
+                    ],
+                  ],
+                ),
+                if (!conNombres) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Paso ${actual + 1} de ${pasos.length} · ${pasos[actual].titulo}',
+                    textAlign: TextAlign.center,
+                    style: tema.textTheme.labelLarge?.copyWith(color: c.onSurfaceVariant),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _CirculoPaso extends StatelessWidget {
+  const _CirculoPaso({
+    required this.numero,
+    required this.nombre,
+    required this.actual,
+    required this.completado,
+    required this.onTap,
+    required this.etiquetaAccesible,
+  });
+
+  final int numero;
+  final String? nombre;
+  final bool actual;
+  final bool completado;
+  final VoidCallback? onTap;
+  final String etiquetaAccesible;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final c = tema.colorScheme;
+    final verde = AppColors.exitoPara(tema.brightness);
+    final (fondo, contenido, borde) = actual
+        ? (c.primary, c.onPrimary, c.primary)
+        : completado
+        ? (verde, tema.brightness == Brightness.dark ? Colors.black : Colors.white, verde)
+        : (Colors.transparent, c.onSurfaceVariant, c.outline);
+    return Semantics(
+      button: onTap != null,
+      selected: actual,
+      label: '$etiquetaAccesible${completado ? ', completo' : ''}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: AppDurations.media,
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: fondo,
+                  border: Border.all(color: borde, width: 2),
+                ),
+                alignment: Alignment.center,
+                child: completado && !actual
+                    ? Icon(Icons.check, size: 20, color: contenido)
+                    : Text(
+                        '$numero',
+                        style: TextStyle(color: contenido, fontWeight: FontWeight.w700),
+                      ),
+              ),
+              if (nombre != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  nombre!,
+                  style: tema.textTheme.labelMedium?.copyWith(
+                    color: actual ? c.primary : c.onSurfaceVariant,
+                    fontWeight: actual ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tarjeta de un paso: titulo, descripcion y sus campos. En pantallas anchas acomoda los
+/// campos en dos columnas.
+class _Seccion extends StatelessWidget {
+  const _Seccion({
+    required this.titulo,
+    required this.descripcion,
+    required this.icono,
+    required this.children,
+    super.key,
+  });
+
+  final String titulo;
+  final String descripcion;
   final IconData icono;
   final List<Widget> children;
 
@@ -786,6 +1193,8 @@ class _Seccion extends StatelessWidget {
                   ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(descripcion, style: tema.textTheme.bodySmall?.copyWith(color: tema.colorScheme.onSurfaceVariant)),
               const SizedBox(height: AppSpacing.md),
               LayoutBuilder(
                 builder: (context, restricciones) {
